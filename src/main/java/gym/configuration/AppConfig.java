@@ -6,6 +6,6 @@ import org.springframework.context.annotation.PropertySource;
 
 @Configuration
 @ComponentScan(basePackages = "gym")
-@PropertySource(value = "classpath:appConfig.properties")
+@PropertySource(value = "classpath:application.properties")
 public class AppConfig {
 }

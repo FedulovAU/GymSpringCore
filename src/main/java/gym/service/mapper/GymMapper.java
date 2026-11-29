@@ -5,11 +5,16 @@ import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
 import gym.data.TrainingTypeEntity;
 import gym.data.UserEntity;
+import gym.dto.request.AddTraining;
+import gym.dto.request.ChangePassword;
+import gym.dto.request.CreateTrainee;
+import gym.dto.request.CreateTrainer;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainee;
 import gym.dto.response.Trainer;
 import gym.dto.response.Training;
+import gym.service.helper.UsernameGenerator;
 import org.springframework.stereotype.Component;
 
 import java.util.Optional;
@@ -49,27 +54,113 @@ public class GymMapper {
                 training.getTrainingDurationMinutes());
     }
 
-    public void applyUpdate(UpdateTrainee request, TraineeEntity trainee) {
-        applyNames(request.firstName(), request.lastName(), trainee.getUser());
-        if (request.dateOfBirth() != null) {
-            trainee.setDateOfBirth(request.dateOfBirth());
-        }
-        if (request.address() != null) {
-            trainee.setAddress(request.address());
-        }
+    public TrainingEntity toTrainingEntity(AddTraining request, TraineeEntity trainee, TrainerEntity trainer) {
+        var training = new TrainingEntity();
+        training.setTrainee(trainee);
+        training.setTrainer(trainer);
+        training.setTrainingName(request.trainingName());
+        training.setTrainingType(trainer.getSpecialization());
+        training.setTrainingDate(request.trainingDate());
+        training.setTrainingDurationMinutes(request.trainingDurationMinutes());
+        return training;
     }
 
-    public void applyUpdate(UpdateTrainer request, TrainerEntity trainer, Optional<TrainingTypeEntity> specialization) {
-        applyNames(request.firstName(), request.lastName(), trainer.getUser());
-        specialization.ifPresent(trainer::setSpecialization);
+    public UserEntity toUpdatedUser(UserEntity user, ChangePassword request) {
+        var updatedUser = copyUser(user);
+        updatedUser.setPassword(request.newPassword());
+        return updatedUser;
     }
 
-    private static void applyNames(String firstName, String lastName, UserEntity user) {
+    public UserEntity toUpdatedUser(UserEntity user, boolean isActive) {
+        var updatedUser = copyUser(user);
+        updatedUser.setActive(isActive);
+        return updatedUser;
+    }
+
+    public TraineeEntity toUpdatedTrainee(TraineeEntity trainee, UpdateTrainee request) {
+        var updatedTrainee = new TraineeEntity();
+        updatedTrainee.setId(trainee.getId());
+        updatedTrainee.setUser(toUpdatedUser(trainee.getUser(), request.firstName(), request.lastName()));
+        updatedTrainee.setDateOfBirth(request.dateOfBirth() != null ? request.dateOfBirth() : trainee.getDateOfBirth());
+        updatedTrainee.setAddress(request.address() != null ? request.address() : trainee.getAddress());
+        updatedTrainee.setTrainers(trainee.getTrainers());
+        return updatedTrainee;
+    }
+
+    public TrainerEntity toUpdatedTrainer(
+            TrainerEntity trainer,
+            UpdateTrainer request,
+            Optional<TrainingTypeEntity> specialization) {
+        var updatedTrainer = new TrainerEntity();
+        updatedTrainer.setId(trainer.getId());
+        updatedTrainer.setUser(toUpdatedUser(trainer.getUser(), request.firstName(), request.lastName()));
+        updatedTrainer.setSpecialization(specialization.orElse(trainer.getSpecialization()));
+        return updatedTrainer;
+    }
+
+    private static UserEntity toUpdatedUser(UserEntity user, String firstName, String lastName) {
+        var updatedUser = copyUser(user);
         if (firstName != null) {
-            user.setFirstName(firstName);
+            updatedUser.setFirstName(firstName);
         }
         if (lastName != null) {
-            user.setLastName(lastName);
+            updatedUser.setLastName(lastName);
         }
+        return updatedUser;
+    }
+
+    private static UserEntity copyUser(UserEntity user) {
+        var copy = new UserEntity();
+        copy.setId(user.getId());
+        copy.setFirstName(user.getFirstName());
+        copy.setLastName(user.getLastName());
+        copy.setPassword(user.getPassword());
+        copy.setActive(user.isActive());
+        copy.setUsername(user.getUsername());
+        copy.setBaseUsername(user.getBaseUsername());
+        copy.setUsernameSuffix(user.getUsernameSuffix());
+        return copy;
+    }
+
+    public TraineeEntity toTraineeEntity(CreateTrainee request, UsernameGenerator.UsernameGenerationResult username) {
+        var user = new UserEntity();
+
+        user.setFirstName(request.firstName());
+        user.setLastName(request.lastName());
+        user.setPassword(request.password());
+        user.setActive(true);
+
+        user.setUsername(username.username());
+        user.setBaseUsername(username.baseUsername());
+        user.setUsernameSuffix(username.suffix());
+
+        var traineeEntity = new TraineeEntity();
+        traineeEntity.setUser(user);
+        traineeEntity.setDateOfBirth(request.dateOfBirth());
+        traineeEntity.setAddress(request.address());
+
+        return traineeEntity;
+    }
+
+    public TrainerEntity toTrainerEntity(
+            CreateTrainer request,
+            UsernameGenerator.UsernameGenerationResult username,
+            TrainingTypeEntity specialization) {
+        var user = new UserEntity();
+
+        user.setFirstName(request.firstName());
+        user.setLastName(request.lastName());
+        user.setPassword(request.password());
+        user.setActive(true);
+
+        user.setUsername(username.username());
+        user.setBaseUsername(username.baseUsername());
+        user.setUsernameSuffix(username.suffix());
+
+        var trainerEntity = new TrainerEntity();
+        trainerEntity.setUser(user);
+        trainerEntity.setSpecialization(specialization);
+
+        return trainerEntity;
     }
 }

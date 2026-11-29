@@ -4,14 +4,16 @@ import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
+import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.JoinTable;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
-import lombok.AccessLevel;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -19,38 +21,43 @@ import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.LocalDate;
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
-@Table(name = "trainee")
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "trainee", uniqueConstraints = {
+        @UniqueConstraint(name = "uq_trainee_user", columnNames = {"user_id"})
+})
+@NoArgsConstructor
 @Getter
 @Setter
 public class TraineeEntity {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Setter(AccessLevel.NONE)
+    @Column(name = "id", nullable = false, updatable = false)
     private Long id;
 
-    @Version
-    @Setter(AccessLevel.NONE)
-    private long version;
-
-    @OneToOne(fetch = FetchType.LAZY, optional = false, cascade = CascadeType.ALL)
-    @JoinColumn(name = "user_id", nullable = false, unique = true, updatable = false)
+    @OneToOne(optional = false, cascade = CascadeType.ALL)
+    @JoinColumn(name = "user_id", nullable = false, updatable = false,
+            foreignKey = @ForeignKey(name = "fk_trainee_user"))
     @OnDelete(action = OnDeleteAction.CASCADE)
-    @Setter(AccessLevel.NONE)
     private UserEntity user;
 
+    @Column(name = "date_of_birth", nullable = false)
     private LocalDate dateOfBirth;
 
-    @Column(length = 255)
+    @Column(name = "address", nullable = false)
     private String address;
 
-    public TraineeEntity(UserEntity user, LocalDate dateOfBirth, String address) {
-        this.user = user;
-        this.dateOfBirth = dateOfBirth;
-        this.address = address;
-    }
+    @ManyToMany
+    @JoinTable(name = "assigned_trainers",
+            joinColumns = @JoinColumn(name = "trainee_id",
+                    foreignKey = @ForeignKey(name = "fk_assigned_trainers_trainee")),
+            inverseJoinColumns = @JoinColumn(name = "trainer_id",
+                    foreignKey = @ForeignKey(name = "fk_assigned_trainers_trainer")),
+            uniqueConstraints = @UniqueConstraint(name = "uq_assigned_trainers_pair",
+                    columnNames = {"trainee_id", "trainer_id"}))
+    private Set<TrainerEntity> trainers = new HashSet<>();
 
     @Override
     public int hashCode() {

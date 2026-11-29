@@ -1,5 +1,6 @@
 package gym.repository;
 
+import gym.data.UserEntity;
 import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
@@ -12,6 +13,10 @@ public class UserRepository {
 
     public UserRepository(SessionFactory sessionFactory) {
         this.sessionFactory = sessionFactory;
+    }
+
+    public UserEntity update(UserEntity user) {
+        return sessionFactory.getCurrentSession().merge(user);
     }
 
     public Optional<Integer> findMaxUsernameSuffix(String baseUsername) {

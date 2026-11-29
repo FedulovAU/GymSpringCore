@@ -5,15 +5,16 @@ INSERT INTO users (first_name, last_name, base_username, username_suffix, userna
     ('Kate', 'Green',  'Kate_Green',  0, 'Kate_Green',   '0AoHAs1VFO', TRUE),
     ('Anna', 'Lee',    'Anna_Lee',    0, 'Anna_Lee',     'afJVUpZxuZ', TRUE),
     ('Mark', 'Brown',  'Mark_Brown',  0, 'Mark_Brown',   'HHKpfAZCmb', TRUE),
-    ('Sara', 'Connor', 'Sara_Connor', 0, 'Sara_Connor',  'Jb0k5nOSLQ', TRUE);
+    ('Sara', 'Connor', 'Sara_Connor', 0, 'Sara_Connor',  'Jb0k5nOSLQ', TRUE),
+    ('Leo',  'Stone',  'Leo_Stone',   0, 'Leo_Stone',    'Qm7tRv2XpL', TRUE);
 
 INSERT INTO trainee (date_of_birth, address, user_id)
 SELECT v.date_of_birth, v.address, u.id
 FROM (VALUES
     ('John_Smith',   DATE '1990-05-17', '12 Oak St'),
-    ('John_Smith_1', DATE '1988-11-03', NULL),
+    ('John_Smith_1', DATE '1988-11-03', '45 Elm Rd'),
     ('Mia_Wong',     DATE '1995-03-02', '7 Pine Ave'),
-    ('Kate_Green',   DATE '2001-07-21', NULL)
+    ('Kate_Green',   DATE '2001-07-21', '3 Birch Ln')
 ) AS v (username, date_of_birth, address)
 JOIN users u ON u.username = v.username;
 
@@ -22,7 +23,8 @@ SELECT tt.id, u.id
 FROM (VALUES
     ('Anna_Lee',    'CROSSFIT'),
     ('Mark_Brown',  'BODY_BUILDING'),
-    ('Sara_Connor', 'FITNESS')
+    ('Sara_Connor', 'FITNESS'),
+    ('Leo_Stone',   'FITNESS')
 ) AS v (username, specialization)
 JOIN users u          ON u.username = v.username
 JOIN training_type tt ON tt.training_type_name = v.specialization;
@@ -42,3 +44,22 @@ JOIN trainee te       ON te.user_id = ute.id
 JOIN users utr        ON utr.username = v.trainer_username
 JOIN trainer tr       ON tr.user_id = utr.id
 JOIN training_type tt ON tt.training_type_name = v.training_type;
+
+INSERT INTO assigned_trainers (trainee_id, trainer_id)
+SELECT te.id, tr.id
+FROM (VALUES
+    ('John_Smith',   'Anna_Lee'),
+    ('John_Smith',   'Mark_Brown'),
+    ('John_Smith',   'Leo_Stone'),
+    ('John_Smith_1', 'Mark_Brown'),
+    ('John_Smith_1', 'Leo_Stone'),
+    ('Mia_Wong',     'Anna_Lee'),
+    ('Mia_Wong',     'Sara_Connor'),
+    ('Mia_Wong',     'Leo_Stone'),
+    ('Kate_Green',   'Sara_Connor'),
+    ('Kate_Green',   'Leo_Stone')
+) AS v (trainee_username, trainer_username)
+JOIN users ute  ON ute.username = v.trainee_username
+JOIN trainee te ON te.user_id = ute.id
+JOIN users utr  ON utr.username = v.trainer_username
+JOIN trainer tr ON tr.user_id = utr.id;

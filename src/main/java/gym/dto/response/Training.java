@@ -5,7 +5,7 @@ import gym.enums.TrainingType;
 import java.time.LocalDateTime;
 
 public record Training(
-        Long id,
+        long id,
         Trainee trainee,
         Trainer trainer,
         String trainingName,

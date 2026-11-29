@@ -4,6 +4,7 @@ import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
 import gym.dto.request.AddTraining;
+import gym.dto.request.Credentials;
 import gym.dto.request.TraineeTrainingsFilter;
 import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.response.Training;
@@ -14,15 +15,11 @@ import gym.service.exception.AuthenticationException;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
-import gym.service.security.AuthenticatedUser;
-import gym.service.security.AuthenticationContext;
-import gym.service.security.UserRole;
 import gym.service.validation.RequestValidator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -34,41 +31,36 @@ public class TrainingService {
     private final TrainerRepository trainerRepository;
     private final RequestValidator requestValidator;
     private final GymMapper gymMapper;
-    private final AuthenticationContext authenticationContext;
 
     public TrainingService(
             TrainingRepository trainingRepository,
             TraineeRepository traineeRepository,
             TrainerRepository trainerRepository,
             RequestValidator requestValidator,
-            GymMapper gymMapper,
-            AuthenticationContext authenticationContext) {
+            GymMapper gymMapper) {
         this.trainingRepository = trainingRepository;
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
         this.requestValidator = requestValidator;
         this.gymMapper = gymMapper;
-        this.authenticationContext = authenticationContext;
     }
 
     @Transactional
-    public Training addTraining(AddTraining request) {
-        ensureParticipant(authenticationContext.requireSignedIn(), request);
+    public Training addTraining(Credentials credentials, AddTraining request) {
+        requireValidTrainer(credentials);
         requestValidator.validateAddTrainingRequest(request);
 
-        TraineeEntity trainee = getActiveTrainee(request.traineeUsername());
-        TrainerEntity trainer = getActiveTrainer(request.trainerUsername());
+        TraineeEntity trainee = getActiveTrainee(request.traineeId());
+        TrainerEntity trainer = getActiveTrainer(request.trainerId());
+        if (!trainee.getTrainers().contains(trainer)) {
+            throw new CannotScheduleTrainingException("Trainer is not assigned to the trainee.");
+        }
 
         ensureNoOverlap(trainingRepository.findAllByTrainer(trainer), request, "Trainer");
         ensureNoOverlap(trainingRepository.findAllByTrainee(trainee), request, "Trainee");
 
-        TrainingEntity training = trainingRepository.save(new TrainingEntity(
-                trainee,
-                trainer,
-                request.trainingName(),
-                trainer.getSpecialization(),
-                request.trainingDate(),
-                request.trainingDurationMinutes()));
+        var training = gymMapper.toTrainingEntity(request, trainee, trainer);
+        training = trainingRepository.save(training);
 
         log.info("addTraining completed, trainingId={}, traineeId={}, trainerId={}.",
                 training.getId(), trainee.getId(), trainer.getId());
@@ -76,40 +68,36 @@ public class TrainingService {
     }
 
     @Transactional(readOnly = true)
-    public List<Training> getTraineeTrainings(String traineeUsername, TraineeTrainingsFilter filter) {
-        authenticationContext.requireSignedIn();
+    public List<Training> getTraineeTrainings(
+            Credentials credentials, TraineeTrainingsFilter filter) {
+        requireValidTrainee(credentials);
 
-        return trainingRepository.findTraineeTrainings(
-                        traineeUsername,
-                        startOfDay(filter.fromDate()),
-                        startOfNextDay(filter.toDate()),
-                        filter.trainerName(),
-                        filter.trainingType())
+        return trainingRepository.findTraineeTrainings(filter)
                 .stream()
                 .map(gymMapper::toTraining)
                 .toList();
     }
 
     @Transactional(readOnly = true)
-    public List<Training> getTrainerTrainings(String trainerUsername, TrainerTrainingsFilter filter) {
-        authenticationContext.requireSignedIn();
+    public List<Training> getTrainerTrainings(
+            Credentials credentials, TrainerTrainingsFilter filter) {
+        requireValidTrainer(credentials);
 
-        return trainingRepository.findTrainerTrainings(
-                        trainerUsername,
-                        startOfDay(filter.fromDate()),
-                        startOfNextDay(filter.toDate()),
-                        filter.traineeName())
+        return trainingRepository.findTrainerTrainings(filter)
                 .stream()
                 .map(gymMapper::toTraining)
                 .toList();
     }
 
-    private static void ensureParticipant(AuthenticatedUser user, AddTraining request) {
-        String participantUsername = user.role() == UserRole.TRAINEE
-                ? request.traineeUsername()
-                : request.trainerUsername();
-        if (!user.username().equals(participantUsername)) {
-            throw new AuthenticationException("Only the trainee or the trainer of a training can add it.");
+    private void requireValidTrainee(Credentials credentials) {
+        if (!traineeRepository.matchesCredentials(credentials)) {
+            throw new AuthenticationException("Invalid trainee credentials.");
+        }
+    }
+
+    private void requireValidTrainer(Credentials credentials) {
+        if (!trainerRepository.matchesCredentials(credentials)) {
+            throw new AuthenticationException("Invalid trainer credentials.");
         }
     }
 
@@ -128,8 +116,8 @@ public class TrainingService {
         }
     }
 
-    private TraineeEntity getActiveTrainee(String username) {
-        TraineeEntity trainee = traineeRepository.findByUsername(username)
+    private TraineeEntity getActiveTrainee(Long id) {
+        TraineeEntity trainee = traineeRepository.findById(id)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
         if (!trainee.getUser().isActive()) {
             throw new CannotScheduleTrainingException("Trainee is not active.");
@@ -137,19 +125,12 @@ public class TrainingService {
         return trainee;
     }
 
-    private TrainerEntity getActiveTrainer(String username) {
-        TrainerEntity trainer = trainerRepository.findByUsername(username)
+    private TrainerEntity getActiveTrainer(Long id) {
+        TrainerEntity trainer = trainerRepository.findById(id)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
         if (!trainer.getUser().isActive()) {
             throw new CannotScheduleTrainingException("Trainer is not active.");
         }
         return trainer;
-    }
-
-    private static LocalDateTime startOfDay(LocalDate date) {
-        return date == null ? null : date.atStartOfDay();
-    }
-    private static LocalDateTime startOfNextDay(LocalDate date) {
-        return date == null ? null : date.plusDays(1).atStartOfDay();
     }
 }

@@ -3,8 +3,8 @@ package gym.dto.request;
 import java.time.LocalDateTime;
 
 public record AddTraining(
-        String traineeUsername,
-        String trainerUsername,
+        Long traineeId,
+        Long trainerId,
         String trainingName,
         LocalDateTime trainingDate,
         int trainingDurationMinutes) {

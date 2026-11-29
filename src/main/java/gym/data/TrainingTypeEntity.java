@@ -7,24 +7,29 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import lombok.AccessLevel;
+import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 import org.hibernate.annotations.Immutable;
 
 import java.util.Objects;
 
 @Entity
 @Immutable
-@Table(name = "training_type")
-@NoArgsConstructor(access = AccessLevel.PROTECTED)
+@Table(name = "training_type", uniqueConstraints = {
+        @UniqueConstraint(name = "uq_training_type_name", columnNames = {"training_type_name"})
+})
+@NoArgsConstructor
 @Getter
+@Setter
 public class TrainingTypeEntity {
     @Id
+    @Column(name = "id", nullable = false, updatable = false)
     private Long id;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "training_type_name", nullable = false, unique = true, length = 50)
+    @Column(name = "training_type_name", nullable = false)
     private TrainingType trainingType;
 
     @Override

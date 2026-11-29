@@ -3,11 +3,11 @@ package gym.repository;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
-import gym.enums.TrainingType;
+import gym.dto.request.TraineeTrainingsFilter;
+import gym.dto.request.TrainerTrainingsFilter;
 import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Repository
@@ -24,12 +24,7 @@ public class TrainingRepository {
         return training;
     }
 
-    public List<TrainingEntity> findTraineeTrainings(
-            String traineeUsername,
-            LocalDateTime from,
-            LocalDateTime to,
-            String trainerName,
-            TrainingType trainingType) {
+    public List<TrainingEntity> findTraineeTrainings(TraineeTrainingsFilter filter) {
         return sessionFactory.getCurrentSession()
                 .createSelectionQuery(
                         "select t from TrainingEntity t "
@@ -42,19 +37,15 @@ public class TrainingRepository {
                                 + "and (:trainerName is null or tru.firstName = :trainerName or tru.lastName = :trainerName) "
                                 + "and (:trainingType is null or tt.trainingType = :trainingType) ",
                         TrainingEntity.class)
-                .setParameter("traineeUsername", traineeUsername)
-                .setParameter("from", from)
-                .setParameter("to", to)
-                .setParameter("trainerName", trainerName)
-                .setParameter("trainingType", trainingType)
+                .setParameter("traineeUsername", filter.traineeUsername())
+                .setParameter("from", filter.fromStartOfDay())
+                .setParameter("to", filter.toStartOfNextDay())
+                .setParameter("trainerName", filter.trainerName())
+                .setParameter("trainingType", filter.trainingType())
                 .getResultList();
     }
 
-    public List<TrainingEntity> findTrainerTrainings(
-            String trainerUsername,
-            LocalDateTime from,
-            LocalDateTime to,
-            String traineeName) {
+    public List<TrainingEntity> findTrainerTrainings(TrainerTrainingsFilter filter) {
         return sessionFactory.getCurrentSession()
                 .createSelectionQuery(
                         "select t from TrainingEntity t "
@@ -66,23 +57,35 @@ public class TrainingRepository {
                                 + "and (cast(:to as LocalDateTime) is null or t.trainingDate < :to) "
                                 + "and (:traineeName is null or teu.firstName = :traineeName or teu.lastName = :traineeName) ",
                         TrainingEntity.class)
-                .setParameter("trainerUsername", trainerUsername)
-                .setParameter("from", from)
-                .setParameter("to", to)
-                .setParameter("traineeName", traineeName)
+                .setParameter("trainerUsername", filter.trainerUsername())
+                .setParameter("from", filter.fromStartOfDay())
+                .setParameter("to", filter.toStartOfNextDay())
+                .setParameter("traineeName", filter.traineeName())
                 .getResultList();
     }
 
     public List<TrainingEntity> findAllByTrainee(TraineeEntity trainee) {
         return sessionFactory.getCurrentSession()
-                .createSelectionQuery("select t from TrainingEntity t where t.trainee = :trainee", TrainingEntity.class)
+                .createSelectionQuery(
+                        "select t from TrainingEntity t "
+                                + "join fetch t.trainee te join fetch te.user "
+                                + "join fetch t.trainer tr join fetch tr.user join fetch tr.specialization "
+                                + "join fetch t.trainingType "
+                                + "where t.trainee = :trainee",
+                        TrainingEntity.class)
                 .setParameter("trainee", trainee)
                 .getResultList();
     }
 
     public List<TrainingEntity> findAllByTrainer(TrainerEntity trainer) {
         return sessionFactory.getCurrentSession()
-                .createSelectionQuery("select t from TrainingEntity t where t.trainer = :trainer", TrainingEntity.class)
+                .createSelectionQuery(
+                        "select t from TrainingEntity t "
+                                + "join fetch t.trainee te join fetch te.user "
+                                + "join fetch t.trainer tr join fetch tr.user join fetch tr.specialization "
+                                + "join fetch t.trainingType "
+                                + "where t.trainer = :trainer",
+                        TrainingEntity.class)
                 .setParameter("trainer", trainer)
                 .getResultList();
     }

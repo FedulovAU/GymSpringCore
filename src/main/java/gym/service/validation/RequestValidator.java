@@ -1,6 +1,7 @@
 package gym.service.validation;
 
 import gym.dto.request.AddTraining;
+import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.CreateTrainer;
 import gym.dto.request.UpdateTrainee;
@@ -54,6 +55,10 @@ public class RequestValidator {
         validateOptionalName(request.lastName(), "Last name");
     }
 
+    public void validateChangePasswordRequest(ChangePassword request) {
+        validatePassword(request.newPassword());
+    }
+
     public void validatePassword(String password) {
         if (password == null || password.isBlank()) {
             throw new IllegalArgumentException("Password must not be blank.");
@@ -65,6 +70,9 @@ public class RequestValidator {
     }
 
     public void validateAddTrainingRequest(AddTraining request) {
+        validateRequiredId(request.traineeId(), "Trainee id");
+        validateRequiredId(request.trainerId(), "Trainer id");
+
         if (request.trainingName() == null || request.trainingName().isBlank()) {
             throw new IllegalArgumentException("Training name must not be blank.");
         }
@@ -82,6 +90,12 @@ public class RequestValidator {
     private void validateDateOfBirth(LocalDate dateOfBirth) {
         if (dateOfBirth != null && dateOfBirth.isAfter(LocalDate.now().minusYears(minTraineeAge))) {
             throw new IllegalArgumentException("Trainee must be at least " + minTraineeAge + " years old.");
+        }
+    }
+
+    private static void validateRequiredId(Long id, String fieldName) {
+        if (id == null) {
+            throw new IllegalArgumentException(fieldName + " is required.");
         }
     }
 

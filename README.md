@@ -59,18 +59,32 @@ application runs in.
 
 ### Schema and data
 
-Application itself drops and recreates the schema on every start, then loads the seed data,
-so each run starts from the same state. The scripts are in `src/main/resources/db/`:
+The database container creates the schema and loads the seed data itself. `compose.yaml` mounts
+the `db/` folder into the container's `/docker-entrypoint-initdb.d/`, and PostgreSQL runs the
+scripts there in alphabetical order:
 
 | File | Contents |
 |---|---|
-| `drop.sql` | Drops all tables. |
-| `schema.sql` | Creates the tables and the training types `FITNESS`, `BODY_BUILDING`, `CROSSFIT`. |
-| `data.sql` | Seed users, trainees, trainers and trainings. |
+| `01_schema.sql` | Creates the tables and the training types `FITNESS`, `BODY_BUILDING`, `CROSSFIT`. |
+| `02_data.sql` | Seed users, trainees, trainers and trainings. |
+
+PostgreSQL runs these scripts only when the container starts with an empty database. If a
+script fails, the container doesn't start. Restarting the application keeps the data. To reset
+the database to the seed state, recreate the container:
+
+```bash
+docker compose down
+docker compose up -d --wait
+```
+
+`docker compose stop` and `docker compose start` keep the existing data.
+
+Hibernate doesn't change the schema. On start it checks that the entities match the tables
+(`hibernate.hbm2ddl.database-action=validate`) and fails if they don't.
 
 ## Configuration
 
-`src/main/resources/appConfig.properties`. All properties are required: the app fails
+`src/main/resources/application.properties`. All properties are required: the app fails
 to start if one is missing.
 
 | Property | Default value | Meaning |
@@ -80,7 +94,7 @@ to start if one is missing.
 | `minTraineeAge` | `5` | Youngest allowed trainee age, in years. |
 | `passwordMinLength` | `10` | Shortest allowed password. |
 | `db.driver`, `db.url`, `db.user`, `db.password` | see file | Database connection, built from the variables above. |
-| `db.script.drop`, `db.script.schema`, `db.script.data` | `db/*.sql` | Classpath locations of the scripts. |
+| `hibernate.hbm2ddl.database-action` | `validate` | What Hibernate does with the schema on start. |
 
 `RequestValidatorTest` reads the same file, so its limit tests follow these values.
 

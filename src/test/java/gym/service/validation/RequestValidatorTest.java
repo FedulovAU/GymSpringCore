@@ -2,6 +2,7 @@ package gym.service.validation;
 
 import gym.enums.TrainingType;
 import gym.dto.request.AddTraining;
+import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.CreateTrainer;
 import gym.dto.request.UpdateTrainee;
@@ -33,9 +34,11 @@ class RequestValidatorTest {
 
     @Configuration
     @Import(RequestValidator.class)
-    @PropertySource("classpath:appConfig.properties")
+    @PropertySource("classpath:application.properties")
     static class Config {}
 
+    private static final Long ID = 1L;
+    private static final Long OTHER_ID = 2L;
     private static final LocalDate BIRTH_DATE = LocalDate.of(1990, 5, 17);
     private static final String PASSWORD = "secret12345";
     private static final LocalDate TOMORROW = LocalDate.now().plusDays(1);
@@ -99,16 +102,16 @@ class RequestValidatorTest {
     }
 
     @Test
-    void validateUpdateTraineeRequest_onlyUsernameProvided_passes() {
-        var request = new UpdateTrainee(null, null, null, null);
+    void validateUpdateTraineeRequest_onlyIdProvided_passes() {
+        var request = new UpdateTrainee(ID, null, null, null, null);
         assertDoesNotThrow(() -> validator.validateUpdateTraineeRequest(request));
     }
 
     static Stream<Arguments> invalidUpdateTrainee() {
         return Stream.of(
-                arguments("first name with digit", new UpdateTrainee("John1", null, null, null)),
-                arguments("blank last name", new UpdateTrainee(null, " ", null, null)),
-                arguments("future birth date", new UpdateTrainee(null, null, TOMORROW, null)));
+                arguments("first name with digit", new UpdateTrainee(ID, "John1", null, null, null)),
+                arguments("blank last name", new UpdateTrainee(ID, null, " ", null, null)),
+                arguments("future birth date", new UpdateTrainee(ID, null, null, TOMORROW, null)));
     }
 
     @ParameterizedTest(name = "{0}")
@@ -138,15 +141,27 @@ class RequestValidatorTest {
     }
 
     @Test
-    void validateUpdateTrainerRequest_onlyUsernameProvided_passes() {
-        var request = new UpdateTrainer(null, null, null);
+    void validateUpdateTrainerRequest_onlyIdProvided_passes() {
+        var request = new UpdateTrainer(ID, null, null, null);
         assertDoesNotThrow(() -> validator.validateUpdateTrainerRequest(request));
     }
 
     @Test
     void validateUpdateTrainerRequest_invalidName_throwsIllegalArgument() {
-        var request = new UpdateTrainer("Anna1", null, null);
+        var request = new UpdateTrainer(ID, "Anna1", null, null);
         assertThrows(IllegalArgumentException.class, () -> validator.validateUpdateTrainerRequest(request));
+    }
+
+    @Test
+    void validateChangePasswordRequest_valid_passes() {
+        var request = new ChangePassword(ID, PASSWORD);
+        assertDoesNotThrow(() -> validator.validateChangePasswordRequest(request));
+    }
+
+    @Test
+    void validateChangePasswordRequest_blankPassword_throwsIllegalArgument() {
+        var request = new ChangePassword(ID, " ");
+        assertThrows(IllegalArgumentException.class, () -> validator.validateChangePasswordRequest(request));
     }
 
     @Test
@@ -184,6 +199,8 @@ class RequestValidatorTest {
         var yesterday = LocalDateTime.now().minusDays(1);
         var inOneMinute = LocalDateTime.now().plusMinutes(1);
         return Stream.of(
+                arguments("missing trainee id", new AddTraining(null, OTHER_ID, "Morning", NEXT_WEEK, ONE_HOUR)),
+                arguments("missing trainer id", new AddTraining(ID, null, "Morning", NEXT_WEEK, ONE_HOUR)),
                 arguments("blank name", training(" ", NEXT_WEEK, ONE_HOUR)),
                 arguments("date in the past", training("Morning", yesterday, ONE_HOUR)),
                 arguments("within schedule gap", training("Morning", inOneMinute, ONE_HOUR)),
@@ -199,6 +216,6 @@ class RequestValidatorTest {
     }
 
     private static AddTraining training(String name, LocalDateTime date, int durationMinutes) {
-        return new AddTraining("John_Smith", "Anna_Lee", name, date, durationMinutes);
+        return new AddTraining(ID, OTHER_ID, name, date, durationMinutes);
     }
 }
