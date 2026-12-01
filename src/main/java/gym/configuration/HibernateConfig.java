@@ -18,18 +18,22 @@ import java.util.Properties;
 public class HibernateConfig {
 
     private final HibernateConfigurationProperties properties;
+    private final DataSourceConfigurationProperties dataSourceProperties;
 
-    public HibernateConfig(HibernateConfigurationProperties properties) {
+    public HibernateConfig(
+            HibernateConfigurationProperties properties,
+            DataSourceConfigurationProperties dataSourceProperties) {
         this.properties = properties;
+        this.dataSourceProperties = dataSourceProperties;
     }
 
     @Bean
     public DataSource dataSource() {
         DriverManagerDataSource dataSource = new DriverManagerDataSource();
-        dataSource.setDriverClassName(properties.driverClassName());
-        dataSource.setUrl(properties.url());
-        dataSource.setUsername(properties.username());
-        dataSource.setPassword(properties.password());
+        dataSource.setDriverClassName(dataSourceProperties.driverClassName());
+        dataSource.setUrl(dataSourceProperties.url());
+        dataSource.setUsername(dataSourceProperties.username());
+        dataSource.setPassword(dataSourceProperties.password());
         return dataSource;
     }
 

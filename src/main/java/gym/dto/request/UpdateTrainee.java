@@ -3,7 +3,7 @@ package gym.dto.request;
 import java.time.LocalDate;
 
 public record UpdateTrainee(
-        long id,
+        long userId,
         String firstName,
         String lastName,
         LocalDate dateOfBirth,

@@ -8,10 +8,10 @@ import gym.dto.request.Credentials;
 import gym.dto.request.TraineeTrainingsFilter;
 import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.response.Training;
+import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingRepository;
-import gym.service.exception.AuthenticationException;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
@@ -29,6 +29,7 @@ public class TrainingService {
     private final TrainingRepository trainingRepository;
     private final TraineeRepository traineeRepository;
     private final TrainerRepository trainerRepository;
+    private final AuthenticationService authenticationService;
     private final RequestValidator requestValidator;
     private final GymMapper gymMapper;
 
@@ -36,18 +37,20 @@ public class TrainingService {
             TrainingRepository trainingRepository,
             TraineeRepository traineeRepository,
             TrainerRepository trainerRepository,
+            AuthenticationService authenticationService,
             RequestValidator requestValidator,
             GymMapper gymMapper) {
         this.trainingRepository = trainingRepository;
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
+        this.authenticationService = authenticationService;
         this.requestValidator = requestValidator;
         this.gymMapper = gymMapper;
     }
 
     @Transactional
     public Training addTraining(Credentials credentials, AddTraining request) {
-        requireValidTrainer(credentials);
+        authenticationService.requireValidCredentials(credentials, Role.TRAINER);
         requestValidator.validateAddTrainingRequest(request);
 
         TraineeEntity trainee = getActiveTrainee(request.traineeId());
@@ -70,7 +73,7 @@ public class TrainingService {
     @Transactional(readOnly = true)
     public List<Training> getTraineeTrainings(
             Credentials credentials, TraineeTrainingsFilter filter) {
-        requireValidTrainee(credentials);
+        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
         return trainingRepository.findTraineeTrainings(filter)
                 .stream()
@@ -81,24 +84,12 @@ public class TrainingService {
     @Transactional(readOnly = true)
     public List<Training> getTrainerTrainings(
             Credentials credentials, TrainerTrainingsFilter filter) {
-        requireValidTrainer(credentials);
+        authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
         return trainingRepository.findTrainerTrainings(filter)
                 .stream()
                 .map(gymMapper::toTraining)
                 .toList();
-    }
-
-    private void requireValidTrainee(Credentials credentials) {
-        if (!traineeRepository.matchesCredentials(credentials)) {
-            throw new AuthenticationException("Invalid trainee credentials.");
-        }
-    }
-
-    private void requireValidTrainer(Credentials credentials) {
-        if (!trainerRepository.matchesCredentials(credentials)) {
-            throw new AuthenticationException("Invalid trainer credentials.");
-        }
     }
 
     private static void ensureNoOverlap(List<TrainingEntity> existing, AddTraining request, String who) {

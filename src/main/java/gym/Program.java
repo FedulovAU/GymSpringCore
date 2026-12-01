@@ -30,6 +30,9 @@ import java.util.Set;
 public class Program {
 
     private static final String SEEDED_TRAINEE = "John_Smith";
+    private static final String SEEDED_TRAINEE_PASSWORD = "u1egUEoOeN";
+    private static final String SEEDED_TRAINER = "Leo_Stone";
+    private static final String SEEDED_TRAINER_PASSWORD = "Qm7tRv2XpL";
     private static final String SEEDED_TRAINEE_TO_DELETE = "Mia_Wong";
     private static final String SEEDED_TRAINEE_TO_DELETE_PASSWORD = "IJqEpIXZHt";
 
@@ -49,38 +52,35 @@ public class Program {
             TrainingService trainingService,
             PasswordGenerator passwordGenerator) {
         try {
-            String traineePassword = passwordGenerator.generate();
-            var createTrainee = new CreateTrainee(
-                    "John", "Smith", traineePassword, LocalDate.of(1998, 4, 12), "5 Elm St");
-            var trainee = traineeService.createTrainee(createTrainee);
-            log.info("Created trainee, id={}.", trainee.id());
+            var createTrainee = new CreateTrainee("John", "Smith", LocalDate.of(1998, 4, 12), "5 Elm St");
+            var createdTrainee = traineeService.createTrainee(createTrainee);
+            log.info("Created trainee, id={}, username={}.", createdTrainee.id(), createdTrainee.username());
 
-            String trainerPassword = passwordGenerator.generate();
-            var createTrainer = new CreateTrainer("Tom", "Reed", trainerPassword, TrainingType.FITNESS);
-            var trainer = trainerService.createTrainer(createTrainer);
-            log.info("Created trainer, id={}.", trainer.id());
+            var createTrainer = new CreateTrainer("Tom", "Reed", TrainingType.FITNESS);
+            var createdTrainer = trainerService.createTrainer(createTrainer);
+            log.info("Created trainer, id={}, username={}.", createdTrainer.id(), createdTrainer.username());
 
-            var traineeCredentials = new Credentials(trainee.username(), traineePassword);
-            var trainerCredentials = new Credentials(trainer.username(), trainerPassword);
-            log.info("Trainee credentials match: {}.", traineeService.matchesCredentials(traineeCredentials));
-            log.info("Trainer credentials match: {}.", trainerService.matchesCredentials(trainerCredentials));
+            var traineeCredentials = new Credentials(SEEDED_TRAINEE, SEEDED_TRAINEE_PASSWORD);
+            var trainerCredentials = new Credentials(SEEDED_TRAINER, SEEDED_TRAINER_PASSWORD);
 
-            var wrongCredentials = new Credentials(trainee.username(), "wrongPassword");
+            var wrongCredentials = new Credentials(SEEDED_TRAINEE, "wrongPassword");
             try {
-                traineeService.findByUsername(wrongCredentials, trainee.username());
+                traineeService.findByUsername(wrongCredentials, SEEDED_TRAINEE);
             } catch (AuthenticationException e) {
                 log.info("Profile lookup with wrong credentials rejected: {}", e.getMessage());
             }
 
-            traineeService.findByUsername(traineeCredentials, trainee.username())
-                    .ifPresent(t -> log.info("Trainee profile found, id={}.", t.id()));
-            trainerService.findByUsername(trainerCredentials, trainer.username())
-                    .ifPresent(t -> log.info("Trainer profile found, id={}.", t.id()));
+            var trainee = traineeService.findByUsername(traineeCredentials, SEEDED_TRAINEE)
+                    .orElseThrow(() -> new ProfileNotFoundException("Seeded trainee not found."));
+            log.info("Trainee profile found, id={}.", trainee.id());
+            var trainer = trainerService.findByUsername(trainerCredentials, SEEDED_TRAINER)
+                    .orElseThrow(() -> new ProfileNotFoundException("Seeded trainer not found."));
+            log.info("Trainer profile found, id={}.", trainer.id());
 
             String newTraineePassword = passwordGenerator.generate();
             var changeTraineePassword = new ChangePassword(trainee.id(), newTraineePassword);
             traineeService.changePassword(traineeCredentials, changeTraineePassword);
-            traineeCredentials = new Credentials(trainee.username(), newTraineePassword);
+            traineeCredentials = new Credentials(SEEDED_TRAINEE, newTraineePassword);
             var updateTrainee = new UpdateTrainee(trainee.id(), null, "Smithson", null, "1 New Rd");
             traineeService.updateTrainee(traineeCredentials, updateTrainee);
 
@@ -101,11 +101,11 @@ public class Program {
             String newTrainerPassword = passwordGenerator.generate();
             var changeTrainerPassword = new ChangePassword(trainer.id(), newTrainerPassword);
             trainerService.changePassword(trainerCredentials, changeTrainerPassword);
-            trainerCredentials = new Credentials(trainer.username(), newTrainerPassword);
+            trainerCredentials = new Credentials(SEEDED_TRAINER, newTrainerPassword);
             var updateTrainer = new UpdateTrainer(trainer.id(), null, null, TrainingType.CROSSFIT);
             trainerService.updateTrainer(trainerCredentials, updateTrainer);
 
-            var trainerFilter = new TrainerTrainingsFilter(trainer.username(), null, null, "John");
+            var trainerFilter = new TrainerTrainingsFilter(SEEDED_TRAINER, null, null, "John");
             trainingService.getTrainerTrainings(trainerCredentials, trainerFilter)
                     .forEach(t -> log.info("Trainer training, id={}.", t.id()));
 
@@ -118,7 +118,7 @@ public class Program {
             log.info("Trainer active after switch: {}.", trainerService.switchActive(trainerCredentials, trainer.id()));
 
             var traineeToDeleteCredentials = new Credentials(SEEDED_TRAINEE_TO_DELETE, SEEDED_TRAINEE_TO_DELETE_PASSWORD);
-            traineeService.deleteProfile(traineeToDeleteCredentials);
+            traineeService.deleteProfile(traineeToDeleteCredentials, SEEDED_TRAINEE_TO_DELETE);
 
         } catch (AuthenticationException e) {
             log.error("Authentication failed: {}", e.getMessage(), e);

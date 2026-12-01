@@ -9,11 +9,13 @@ import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
 import gym.dto.response.Trainer;
+import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.UserRepository;
 import gym.service.exception.AuthenticationException;
 import gym.service.exception.ProfileNotFoundException;
+import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
 import gym.service.mapper.GymMapper;
 import gym.service.validation.RequestValidator;
@@ -32,6 +34,8 @@ public class TraineeService {
     private final TrainerRepository trainerRepository;
     private final UserRepository userRepository;
     private final UsernameGenerator usernameGenerator;
+    private final PasswordGenerator passwordGenerator;
+    private final AuthenticationService authenticationService;
     private final RequestValidator requestValidator;
     private final GymMapper gymMapper;
 
@@ -40,12 +44,16 @@ public class TraineeService {
             TrainerRepository trainerRepository,
             UserRepository userRepository,
             UsernameGenerator usernameGenerator,
+            PasswordGenerator passwordGenerator,
+            AuthenticationService authenticationService,
             RequestValidator requestValidator,
             GymMapper gymMapper) {
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
         this.userRepository = userRepository;
         this.usernameGenerator = usernameGenerator;
+        this.passwordGenerator = passwordGenerator;
+        this.authenticationService = authenticationService;
         this.requestValidator = requestValidator;
         this.gymMapper = gymMapper;
     }
@@ -55,7 +63,8 @@ public class TraineeService {
         requestValidator.validateCreateTraineeRequest(request);
 
         var usernameResult = usernameGenerator.generate(request.firstName(), request.lastName());
-        var traineeEntity = gymMapper.toTraineeEntity(request, usernameResult);
+        String password = passwordGenerator.generate();
+        var traineeEntity = gymMapper.toTraineeEntity(request, usernameResult, password);
         traineeEntity = traineeRepository.save(traineeEntity);
 
         log.info("createTrainee completed, traineeId={}.", traineeEntity.getId());
@@ -63,23 +72,18 @@ public class TraineeService {
     }
 
     @Transactional(readOnly = true)
-    public boolean matchesCredentials(Credentials credentials) {
-        return traineeRepository.matchesCredentials(credentials);
-    }
-
-    @Transactional(readOnly = true)
     public Optional<Trainee> findByUsername(Credentials credentials, String username) {
-        requireValidCredentials(credentials);
+        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
         return traineeRepository.findByUsername(username).map(gymMapper::toTrainee);
     }
 
     @Transactional
     public void changePassword(Credentials credentials, ChangePassword request) {
-        requireValidCredentials(credentials);
+        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
         requestValidator.validateChangePasswordRequest(request);
 
-        TraineeEntity trainee = getOwnedTrainee(credentials, request.id());
+        TraineeEntity trainee = getOwnedTrainee(credentials, request.userId());
         var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), request);
         userRepository.update(updatedUser);
         log.info("changePassword completed, traineeId={}.", trainee.getId());
@@ -87,12 +91,12 @@ public class TraineeService {
 
     @Transactional
     public Trainee updateTrainee(Credentials credentials, UpdateTrainee request) {
-        requireValidCredentials(credentials);
+        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
         requestValidator.validateUpdateTraineeRequest(request);
 
-        TraineeEntity trainee = getOwnedTrainee(credentials, request.id());
+        TraineeEntity trainee = getOwnedTrainee(credentials, request.userId());
         var updatedTrainee = gymMapper.toUpdatedTrainee(trainee, request);
-        updatedTrainee = traineeRepository.update(updatedTrainee);
+        updatedTrainee = traineeRepository.save(updatedTrainee);
 
         log.info("updateTrainee completed, traineeId={}.", updatedTrainee.getId());
         return gymMapper.toTrainee(updatedTrainee);
@@ -100,7 +104,7 @@ public class TraineeService {
 
     @Transactional
     public List<Trainer> updateAssignedTrainers(Credentials credentials, UpdateAssignedTrainers request) {
-        requireValidCredentials(credentials);
+        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
         TraineeEntity trainee = getOwnedTrainee(credentials, request.traineeId());
         List<TrainerEntity> trainers = trainerRepository.findAllByIds(request.trainerIds());
@@ -124,7 +128,7 @@ public class TraineeService {
 
     @Transactional
     public boolean switchActive(Credentials credentials, Long id) {
-        requireValidCredentials(credentials);
+        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
         TraineeEntity trainee = getOwnedTrainee(credentials, id);
         boolean isActive = !trainee.getUser().isActive();
@@ -135,19 +139,16 @@ public class TraineeService {
     }
 
     @Transactional
-    public void deleteProfile(Credentials credentials) {
-        requireValidCredentials(credentials);
+    public void deleteProfile(Credentials credentials, String username) {
+        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
+        if (!username.equals(credentials.username())) {
+            throw new AuthenticationException("Credentials do not belong to the trainee.");
+        }
 
-        TraineeEntity trainee = traineeRepository.findByUsername(credentials.username())
+        TraineeEntity trainee = traineeRepository.findByUsername(username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
         traineeRepository.delete(trainee);
         log.info("deleteProfile completed, traineeId={}.", trainee.getId());
-    }
-
-    private void requireValidCredentials(Credentials credentials) {
-        if (!traineeRepository.matchesCredentials(credentials)) {
-            throw new AuthenticationException("Invalid trainee credentials.");
-        }
     }
 
     private TraineeEntity getOwnedTrainee(Credentials credentials, Long id) {

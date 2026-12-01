@@ -7,6 +7,7 @@ import gym.dto.request.CreateTrainee;
 import gym.dto.request.CreateTrainer;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.request.UpdateTrainer;
+import gym.service.exception.ValidationException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -66,39 +67,37 @@ class RequestValidatorTest {
 
     @Test
     void validateCreateTraineeRequest_valid_passes() {
-        var request = new CreateTrainee("José", "Smith", PASSWORD, BIRTH_DATE, "1 Main St");
+        var request = new CreateTrainee("José", "Smith", BIRTH_DATE, "1 Main St");
         assertDoesNotThrow(() -> validator.validateCreateTraineeRequest(request));
     }
 
     @Test
     void validateCreateTraineeRequest_optionalFieldsMissing_passes() {
-        var request = new CreateTrainee("John", "Smith", PASSWORD, null, null);
+        var request = new CreateTrainee("John", "Smith", null, null);
         assertDoesNotThrow(() -> validator.validateCreateTraineeRequest(request));
     }
 
     @Test
     void validateCreateTraineeRequest_exactlyMinAge_passes() {
         var birthDate = LocalDate.now().minusYears(minTraineeAge);
-        var request = new CreateTrainee("John", "Smith", PASSWORD, birthDate, null);
+        var request = new CreateTrainee("John", "Smith", birthDate, null);
         assertDoesNotThrow(() -> validator.validateCreateTraineeRequest(request));
     }
 
     static Stream<Arguments> invalidCreateTrainee() {
         var tooYoungBirthDate = LocalDate.now().minusYears(5).plusDays(1);
         return Stream.of(
-                arguments("missing first name", new CreateTrainee(null, "Smith", PASSWORD, BIRTH_DATE, null)),
-                arguments("first name with digit", new CreateTrainee("John1", "Smith", PASSWORD, BIRTH_DATE, null)),
-                arguments("last name with underscore", new CreateTrainee("John", "Smith_2", PASSWORD, BIRTH_DATE, null)),
-                arguments("younger than min age", new CreateTrainee("John", "Smith", PASSWORD, tooYoungBirthDate, null)),
-                arguments("future birth date", new CreateTrainee("John", "Smith", PASSWORD, TOMORROW, null)),
-                arguments("missing password", new CreateTrainee("John", "Smith", null, BIRTH_DATE, null)),
-                arguments("blank password", new CreateTrainee("John", "Smith", " ", BIRTH_DATE, null)));
+                arguments("missing first name", new CreateTrainee(null, "Smith", BIRTH_DATE, null)),
+                arguments("first name with digit", new CreateTrainee("John1", "Smith", BIRTH_DATE, null)),
+                arguments("last name with underscore", new CreateTrainee("John", "Smith_2", BIRTH_DATE, null)),
+                arguments("younger than min age", new CreateTrainee("John", "Smith", tooYoungBirthDate, null)),
+                arguments("future birth date", new CreateTrainee("John", "Smith", TOMORROW, null)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidCreateTrainee")
     void validateCreateTraineeRequest_invalid_throwsIllegalArgument(String rule, CreateTrainee request) {
-        assertThrows(IllegalArgumentException.class, () -> validator.validateCreateTraineeRequest(request));
+        assertThrows(ValidationException.class, () -> validator.validateCreateTraineeRequest(request));
     }
 
     @Test
@@ -117,27 +116,26 @@ class RequestValidatorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidUpdateTrainee")
     void validateUpdateTraineeRequest_invalid_throwsIllegalArgument(String rule, UpdateTrainee request) {
-        assertThrows(IllegalArgumentException.class, () -> validator.validateUpdateTraineeRequest(request));
+        assertThrows(ValidationException.class, () -> validator.validateUpdateTraineeRequest(request));
     }
 
     @Test
     void validateCreateTrainerRequest_valid_passes() {
-        var request = new CreateTrainer("Anna", "Lee", PASSWORD, TrainingType.CROSSFIT);
+        var request = new CreateTrainer("Anna", "Lee", TrainingType.CROSSFIT);
         assertDoesNotThrow(() -> validator.validateCreateTrainerRequest(request));
     }
 
     static Stream<Arguments> invalidCreateTrainer() {
         return Stream.of(
-                arguments("first name with digit", new CreateTrainer("Anna1", "Lee", PASSWORD, TrainingType.CROSSFIT)),
-                arguments("missing last name", new CreateTrainer("Anna", null, PASSWORD, TrainingType.CROSSFIT)),
-                arguments("missing specialization", new CreateTrainer("Anna", "Lee", PASSWORD, null)),
-                arguments("blank password", new CreateTrainer("Anna", "Lee", " ", TrainingType.CROSSFIT)));
+                arguments("first name with digit", new CreateTrainer("Anna1", "Lee", TrainingType.CROSSFIT)),
+                arguments("missing last name", new CreateTrainer("Anna", null, TrainingType.CROSSFIT)),
+                arguments("missing specialization", new CreateTrainer("Anna", "Lee", null)));
     }
 
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidCreateTrainer")
     void validateCreateTrainerRequest_invalid_throwsIllegalArgument(String rule, CreateTrainer request) {
-        assertThrows(IllegalArgumentException.class, () -> validator.validateCreateTrainerRequest(request));
+        assertThrows(ValidationException.class, () -> validator.validateCreateTrainerRequest(request));
     }
 
     @Test
@@ -149,7 +147,7 @@ class RequestValidatorTest {
     @Test
     void validateUpdateTrainerRequest_invalidName_throwsIllegalArgument() {
         var request = new UpdateTrainer(ID, "Anna1", null, null);
-        assertThrows(IllegalArgumentException.class, () -> validator.validateUpdateTrainerRequest(request));
+        assertThrows(ValidationException.class, () -> validator.validateUpdateTrainerRequest(request));
     }
 
     @Test
@@ -161,7 +159,7 @@ class RequestValidatorTest {
     @Test
     void validateChangePasswordRequest_blankPassword_throwsIllegalArgument() {
         var request = new ChangePassword(ID, " ");
-        assertThrows(IllegalArgumentException.class, () -> validator.validateChangePasswordRequest(request));
+        assertThrows(ValidationException.class, () -> validator.validateChangePasswordRequest(request));
     }
 
     @Test
@@ -173,14 +171,14 @@ class RequestValidatorTest {
     @Test
     void validatePassword_shorterThanMinLength_throwsIllegalArgument() {
         var password = "a".repeat(passwordMinLength - 1);
-        assertThrows(IllegalArgumentException.class, () -> validator.validatePassword(password));
+        assertThrows(ValidationException.class, () -> validator.validatePassword(password));
     }
 
     @ParameterizedTest
     @NullSource
     @ValueSource(strings = {"", "   "})
     void validatePassword_blank_throwsIllegalArgument(String password) {
-        assertThrows(IllegalArgumentException.class, () -> validator.validatePassword(password));
+        assertThrows(ValidationException.class, () -> validator.validatePassword(password));
     }
 
     @Test
@@ -199,8 +197,8 @@ class RequestValidatorTest {
         var yesterday = LocalDateTime.now().minusDays(1);
         var inOneMinute = LocalDateTime.now().plusMinutes(1);
         return Stream.of(
-                arguments("missing trainee id", new AddTraining(null, OTHER_ID, "Morning", NEXT_WEEK, ONE_HOUR)),
-                arguments("missing trainer id", new AddTraining(ID, null, "Morning", NEXT_WEEK, ONE_HOUR)),
+                arguments("missing trainee userId", new AddTraining(null, OTHER_ID, "Morning", NEXT_WEEK, ONE_HOUR)),
+                arguments("missing trainer userId", new AddTraining(ID, null, "Morning", NEXT_WEEK, ONE_HOUR)),
                 arguments("blank name", training(" ", NEXT_WEEK, ONE_HOUR)),
                 arguments("date in the past", training("Morning", yesterday, ONE_HOUR)),
                 arguments("within schedule gap", training("Morning", inOneMinute, ONE_HOUR)),
@@ -212,7 +210,7 @@ class RequestValidatorTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("invalidAddTraining")
     void validateAddTrainingRequest_invalid_throwsIllegalArgument(String rule, AddTraining request) {
-        assertThrows(IllegalArgumentException.class, () -> validator.validateAddTrainingRequest(request));
+        assertThrows(ValidationException.class, () -> validator.validateAddTrainingRequest(request));
     }
 
     private static AddTraining training(String name, LocalDateTime date, int durationMinutes) {

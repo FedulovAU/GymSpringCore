@@ -25,22 +25,22 @@ public class UserEntity {
     @Column(name = "id", nullable = false, updatable = false)
     private Long id;
 
-    @Column(name = "first_name", nullable = false)
+    @Column(name = "first_name", nullable = false, length = 255)
     private String firstName;
 
-    @Column(name = "last_name", nullable = false)
+    @Column(name = "last_name", nullable = false, length = 255)
     private String lastName;
 
-    @Column(name = "password", nullable = false)
+    @Column(name = "password", nullable = false, length = 255)
     private String password;
 
     @Column(name = "is_active", nullable = false)
     private boolean isActive;
 
-    @Column(name = "username", nullable = false, updatable = false)
+    @Column(name = "username", nullable = false, updatable = false, length = 255)
     private String username;
 
-    @Column(name = "base_username", nullable = false, updatable = false)
+    @Column(name = "base_username", nullable = false, updatable = false, length = 255)
     private String baseUsername;
 
     @Column(name = "username_suffix", nullable = false, updatable = false)

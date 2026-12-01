@@ -1,6 +1,6 @@
 package gym.dto.request;
 
 public record ChangePassword(
-        long id,
+        long userId,
         String newPassword) {
 }

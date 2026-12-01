@@ -84,6 +84,7 @@ public class GymMapper {
         updatedTrainee.setDateOfBirth(request.dateOfBirth() != null ? request.dateOfBirth() : trainee.getDateOfBirth());
         updatedTrainee.setAddress(request.address() != null ? request.address() : trainee.getAddress());
         updatedTrainee.setTrainers(trainee.getTrainers());
+        updatedTrainee.setTrainings(trainee.getTrainings());
         return updatedTrainee;
     }
 
@@ -122,12 +123,15 @@ public class GymMapper {
         return copy;
     }
 
-    public TraineeEntity toTraineeEntity(CreateTrainee request, UsernameGenerator.UsernameGenerationResult username) {
+    public TraineeEntity toTraineeEntity(
+            CreateTrainee request,
+            UsernameGenerator.UsernameGenerationResult username,
+            String password) {
         var user = new UserEntity();
 
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
-        user.setPassword(request.password());
+        user.setPassword(password);
         user.setActive(true);
 
         user.setUsername(username.username());
@@ -145,12 +149,13 @@ public class GymMapper {
     public TrainerEntity toTrainerEntity(
             CreateTrainer request,
             UsernameGenerator.UsernameGenerationResult username,
-            TrainingTypeEntity specialization) {
+            TrainingTypeEntity specialization,
+            String password) {
         var user = new UserEntity();
 
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
-        user.setPassword(request.password());
+        user.setPassword(password);
         user.setActive(true);
 
         user.setUsername(username.username());

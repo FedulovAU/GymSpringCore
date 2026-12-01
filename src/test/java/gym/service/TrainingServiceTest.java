@@ -13,6 +13,7 @@ import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.response.Trainee;
 import gym.dto.response.Trainer;
 import gym.dto.response.Training;
+import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingRepository;
@@ -38,11 +39,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -66,6 +67,8 @@ class TrainingServiceTest {
     private TraineeRepository traineeRepository;
     @Mock
     private TrainerRepository trainerRepository;
+    @Mock
+    private AuthenticationService authenticationService;
 
     @Mock
     private TrainingService service;
@@ -76,10 +79,14 @@ class TrainingServiceTest {
                 trainingRepository,
                 traineeRepository,
                 trainerRepository,
+                authenticationService,
                 new RequestValidator(),
                 new GymMapper());
-        lenient().when(traineeRepository.matchesCredentials(TRAINEE_CREDENTIALS)).thenReturn(true);
-        lenient().when(trainerRepository.matchesCredentials(TRAINER_CREDENTIALS)).thenReturn(true);
+    }
+
+    private void reject(Credentials credentials, Role role) {
+        doThrow(new AuthenticationException("Invalid credentials."))
+                .when(authenticationService).requireValidCredentials(credentials, role);
     }
 
     private static TrainingTypeEntity crossfit() {
@@ -153,7 +160,7 @@ class TrainingServiceTest {
                 && t.getTrainer() == trainer
                 && t.getTrainingType() == trainer.getSpecialization()
                 && t.getTrainingDurationMinutes() == ONE_HOUR));
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
@@ -172,10 +179,11 @@ class TrainingServiceTest {
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TRAINER_CREDENTIALS, request()));
 
         verify(trainingRepository, never()).save(any());
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
+        verify(trainer.getSpecialization(), never()).getTrainingType();
     }
 
     @Test
@@ -190,11 +198,12 @@ class TrainingServiceTest {
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TRAINER_CREDENTIALS, request()));
 
         verify(trainingRepository, never()).save(any());
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
         verify(trainingRepository).findAllByTrainee(trainee);
+        verify(trainer.getSpecialization(), never()).getTrainingType();
     }
 
     @Test
@@ -220,7 +229,7 @@ class TrainingServiceTest {
                 TRAINING_ID, expectedTrainee, expectedTrainer, "Morning", TrainingType.CROSSFIT, START, ONE_HOUR);
         assertEquals(expectedTraining, result);
         verify(trainingRepository).save(any());
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
@@ -231,27 +240,29 @@ class TrainingServiceTest {
     @Test
     void addTraining_unassignedTrainer_throwsAndSavesNothing() {
         stubTrainee(true);
-        stubTrainer(true);
+        TrainerEntity trainer = stubTrainer(true);
 
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TRAINER_CREDENTIALS, request()));
 
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
+        verify(trainer.getSpecialization(), never()).getTrainingType();
         verifyNoInteractions(trainingRepository);
     }
 
     @Test
     void addTraining_inactiveTrainer_throwsCannotSchedule() {
         stubTrainee(true);
-        stubTrainer(false);
+        TrainerEntity trainer = stubTrainer(false);
 
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TRAINER_CREDENTIALS, request()));
 
         verify(trainingRepository, never()).save(any());
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
+        verify(trainer.getSpecialization(), never()).getTrainingType();
     }
 
     @Test
@@ -261,7 +272,7 @@ class TrainingServiceTest {
         assertThrows(ProfileNotFoundException.class, () -> service.addTraining(TRAINER_CREDENTIALS, request()));
 
         verify(trainingRepository, never()).save(any());
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(traineeRepository).findById(TRAINEE_ID);
     }
 
@@ -274,7 +285,7 @@ class TrainingServiceTest {
 
         service.getTraineeTrainings(TRAINEE_CREDENTIALS, filter);
 
-        verify(traineeRepository).matchesCredentials(TRAINEE_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINEE_CREDENTIALS, Role.TRAINEE);
         verify(trainingRepository).findTraineeTrainings(filter);
     }
 
@@ -306,7 +317,7 @@ class TrainingServiceTest {
         var expectedTraining = new Training(
                 TRAINING_ID, expectedTrainee, expectedTrainer, "Morning", TrainingType.CROSSFIT, START, ONE_HOUR);
         assertEquals(List.of(expectedTraining), result);
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(trainingRepository).findTrainerTrainings(filter);
         verify(trainer.getSpecialization()).getTrainingType();
         verify(training.getTrainingType()).getTrainingType();
@@ -314,36 +325,35 @@ class TrainingServiceTest {
 
     @Test
     void addTraining_invalidTrainerCredentials_throwsBeforeTouchingDatabase() {
-        when(trainerRepository.matchesCredentials(TRAINER_CREDENTIALS)).thenReturn(false);
+        reject(TRAINER_CREDENTIALS, Role.TRAINER);
 
         assertThrows(AuthenticationException.class, () -> service.addTraining(TRAINER_CREDENTIALS, request()));
 
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
-        verifyNoMoreInteractions(trainerRepository);
-        verifyNoInteractions(trainingRepository, traineeRepository);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        verifyNoInteractions(trainingRepository, traineeRepository, trainerRepository);
     }
 
     @Test
     void getTraineeTrainings_invalidTraineeCredentials_throwsBeforeTouchingDatabase() {
-        when(traineeRepository.matchesCredentials(TRAINEE_CREDENTIALS)).thenReturn(false);
+        reject(TRAINEE_CREDENTIALS, Role.TRAINEE);
 
         var filter = new TraineeTrainingsFilter(TRAINEE, null, null, null, null);
         assertThrows(AuthenticationException.class,
                 () -> service.getTraineeTrainings(TRAINEE_CREDENTIALS, filter));
 
-        verify(traineeRepository).matchesCredentials(TRAINEE_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINEE_CREDENTIALS, Role.TRAINEE);
         verifyNoInteractions(trainingRepository);
     }
 
     @Test
     void getTrainerTrainings_invalidTrainerCredentials_throwsBeforeTouchingDatabase() {
-        when(trainerRepository.matchesCredentials(TRAINER_CREDENTIALS)).thenReturn(false);
+        reject(TRAINER_CREDENTIALS, Role.TRAINER);
 
         var filter = new TrainerTrainingsFilter(TRAINER, null, null, null);
         assertThrows(AuthenticationException.class,
                 () -> service.getTrainerTrainings(TRAINER_CREDENTIALS, filter));
 
-        verify(trainerRepository).matchesCredentials(TRAINER_CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verifyNoInteractions(trainingRepository);
     }
 }

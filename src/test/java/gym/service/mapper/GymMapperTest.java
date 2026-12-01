@@ -25,6 +25,8 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class GymMapperTest {
@@ -81,10 +83,12 @@ class GymMapperTest {
         var trainer = new TrainerEntity();
         trainer.setId(2L);
         trainer.setUser(annaUser());
-        trainer.setSpecialization(trainingType(TrainingType.CROSSFIT));
+        var specialization = trainingType(TrainingType.CROSSFIT);
+        trainer.setSpecialization(specialization);
 
         var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT);
         assertEquals(expectedTrainer, mapper.toTrainer(trainer));
+        verify(specialization).getTrainingType();
     }
 
     @Test
@@ -112,6 +116,8 @@ class GymMapperTest {
         var expectedTraining = new Training(
                 3L, expectedTrainee, expectedTrainer, "Morning WOD", TrainingType.CROSSFIT, START, 90);
         assertEquals(expectedTraining, mapper.toTraining(training));
+        verify(trainer.getSpecialization()).getTrainingType();
+        verify(crossfit).getTrainingType();
     }
 
     @Test
@@ -130,6 +136,7 @@ class GymMapperTest {
         assertThat(result.getTrainingType()).isSameAs(specialization);
         assertThat(result.getTrainingDate()).isEqualTo(START);
         assertThat(result.getTrainingDurationMinutes()).isEqualTo(90);
+        verify(specialization, never()).getTrainingType();
     }
 
     @Test
@@ -204,6 +211,8 @@ class GymMapperTest {
         assertThat(result.getUser()).isNotSameAs(trainer.getUser());
         assertEquals(expectedTrainer, mapper.toTrainer(result));
         assertEquals(originalTrainer, mapper.toTrainer(trainer));
+        verify(trainer.getSpecialization()).getTrainingType();
+        verify(specialization.get()).getTrainingType();
     }
 
     @Test
@@ -218,14 +227,15 @@ class GymMapperTest {
 
         assertThat(result.getSpecialization()).isSameAs(currentSpecialization);
         assertThat(result.getUser().getLastName()).isEqualTo("Brown");
+        verify(currentSpecialization, never()).getTrainingType();
     }
 
     @Test
     void toTraineeEntity_buildsActiveUserWithGeneratedUsername() {
-        var request = new CreateTrainee("John", "Smith", "secret12345", BIRTH_DATE, "1 Main St");
+        var request = new CreateTrainee("John", "Smith", BIRTH_DATE, "1 Main St");
         var username = new UsernameGenerationResult("John_Smith_1", "John_Smith", 1);
 
-        TraineeEntity result = mapper.toTraineeEntity(request, username);
+        TraineeEntity result = mapper.toTraineeEntity(request, username, "secret12345");
 
         var expectedUser = johnUser();
         expectedUser.setUsername("John_Smith_1");
@@ -242,10 +252,10 @@ class GymMapperTest {
         var crossfit = new TrainingTypeEntity();
         crossfit.setId(2L);
         crossfit.setTrainingType(TrainingType.CROSSFIT);
-        var request = new CreateTrainer("Anna", "Lee", "secret67890", TrainingType.CROSSFIT);
+        var request = new CreateTrainer("Anna", "Lee", TrainingType.CROSSFIT);
         var username = new UsernameGenerationResult("Anna_Lee", "Anna_Lee", 0);
 
-        TrainerEntity result = mapper.toTrainerEntity(request, username, crossfit);
+        TrainerEntity result = mapper.toTrainerEntity(request, username, crossfit, "secret67890");
 
         var expectedUser = annaUser();
         expectedUser.setActive(true);

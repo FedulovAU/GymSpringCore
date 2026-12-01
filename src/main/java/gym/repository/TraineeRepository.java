@@ -3,6 +3,7 @@ package gym.repository;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.dto.request.Credentials;
+import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
@@ -19,20 +20,23 @@ public class TraineeRepository {
     }
 
     public TraineeEntity save(TraineeEntity trainee) {
-        sessionFactory.getCurrentSession().persist(trainee);
-        return trainee;
+        Session session = sessionFactory.getCurrentSession();
+        if (trainee.getId() == null) {
+            session.persist(trainee);
+            return trainee;
+        }
+        return session.merge(trainee);
     }
 
-    public boolean matchesCredentials(Credentials credentials) {
-        Long count = sessionFactory.getCurrentSession()
+    public Optional<Credentials> findCredentials(String username) {
+        return sessionFactory.getCurrentSession()
                 .createSelectionQuery(
-                        "select count(t) from TraineeEntity t join t.user u "
-                                + "where u.username = :username and u.password = :password and u.isActive = true",
-                        Long.class)
-                .setParameter("username", credentials.username())
-                .setParameter("password", credentials.password())
-                .getSingleResult();
-        return count > 0;
+                        "select new gym.dto.request.Credentials(u.username, u.password) "
+                                + "from TraineeEntity t join t.user u "
+                                + "where u.username = :username and u.isActive = true",
+                        Credentials.class)
+                .setParameter("username", username)
+                .uniqueResultOptional();
     }
 
     public Optional<TraineeEntity> findByUsername(String username) {
@@ -63,10 +67,6 @@ public class TraineeRepository {
                         TrainerEntity.class)
                 .setParameter("traineeUsername", traineeUsername)
                 .getResultList();
-    }
-
-    public TraineeEntity update(TraineeEntity trainee) {
-        return sessionFactory.getCurrentSession().merge(trainee);
     }
 
     public void delete(TraineeEntity trainee) {

@@ -1,11 +1,11 @@
 CREATE TABLE users (
     id             BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    first_name     VARCHAR NOT NULL,
-    last_name      VARCHAR NOT NULL,
-    base_username  VARCHAR NOT NULL,
+    first_name     VARCHAR(255) NOT NULL,
+    last_name      VARCHAR(255) NOT NULL,
+    base_username  VARCHAR(255) NOT NULL,
     username_suffix         INTEGER      NOT NULL DEFAULT 0,
-    username       VARCHAR NOT NULL,
-    password       VARCHAR NOT NULL,
+    username       VARCHAR(255) NOT NULL,
+    password       VARCHAR(255) NOT NULL,
     is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
     CONSTRAINT uq_users_username     UNIQUE (username),
     CONSTRAINT uq_users_base_suffix  UNIQUE (base_username, username_suffix)
@@ -13,7 +13,7 @@ CREATE TABLE users (
 
 CREATE TABLE training_type (
     id                  BIGINT      PRIMARY KEY,
-    training_type_name  VARCHAR NOT NULL,
+    training_type_name  VARCHAR(255) NOT NULL,
     CONSTRAINT uq_training_type_name UNIQUE (training_type_name)
 );
 
@@ -25,7 +25,7 @@ INSERT INTO training_type (id, training_type_name) VALUES
 CREATE TABLE trainee (
     id             BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     date_of_birth  DATE         NOT NULL,
-    address        VARCHAR      NOT NULL,
+    address        VARCHAR(255) NOT NULL,
     user_id        BIGINT       NOT NULL,
     CONSTRAINT uq_trainee_user UNIQUE (user_id),
     CONSTRAINT fk_trainee_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
@@ -53,7 +53,7 @@ CREATE TABLE training (
     id                 BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     trainee_id         BIGINT       NOT NULL,
     trainer_id         BIGINT       NOT NULL,
-    training_name      VARCHAR      NOT NULL,
+    training_name      VARCHAR(255) NOT NULL,
     training_type_id   BIGINT       NOT NULL,
     training_date      TIMESTAMP    NOT NULL,
     training_duration  INTEGER      NOT NULL,

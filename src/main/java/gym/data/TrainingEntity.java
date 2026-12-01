@@ -42,7 +42,7 @@ public class TrainingEntity {
     @OnDelete(action = OnDeleteAction.RESTRICT)
     private TrainerEntity trainer;
 
-    @Column(name = "training_name", nullable = false)
+    @Column(name = "training_name", nullable = false, length = 255)
     private String trainingName;
 
     @ManyToOne(optional = false)
@@ -59,7 +59,7 @@ public class TrainingEntity {
 
     @Override
     public int hashCode() {
-        return Objects.hash(trainee, trainer, trainingDate);
+        return Objects.hash(trainee, trainer, trainingDate, trainingType, trainingDurationMinutes);
     }
 
     @Override
@@ -72,6 +72,7 @@ public class TrainingEntity {
         return trainee.equals(other.getTrainee()) &&
                 trainer.equals(other.getTrainer()) &&
                 trainingDate.equals(other.getTrainingDate()) &&
+                trainingType.equals(other.getTrainingType()) &&
                 trainingDurationMinutes == other.getTrainingDurationMinutes();
     }
 }

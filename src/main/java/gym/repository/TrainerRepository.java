@@ -2,6 +2,7 @@ package gym.repository;
 
 import gym.data.TrainerEntity;
 import gym.dto.request.Credentials;
+import org.hibernate.Session;
 import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
@@ -19,20 +20,23 @@ public class TrainerRepository {
     }
 
     public TrainerEntity save(TrainerEntity trainer) {
-        sessionFactory.getCurrentSession().persist(trainer);
-        return trainer;
+        Session session = sessionFactory.getCurrentSession();
+        if (trainer.getId() == null) {
+            session.persist(trainer);
+            return trainer;
+        }
+        return session.merge(trainer);
     }
 
-    public boolean matchesCredentials(Credentials credentials) {
-        Long count = sessionFactory.getCurrentSession()
+    public Optional<Credentials> findCredentials(String username) {
+        return sessionFactory.getCurrentSession()
                 .createSelectionQuery(
-                        "select count(t) from TrainerEntity t join t.user u "
-                                + "where u.username = :username and u.password = :password and u.isActive = true",
-                        Long.class)
-                .setParameter("username", credentials.username())
-                .setParameter("password", credentials.password())
-                .getSingleResult();
-        return count > 0;
+                        "select new gym.dto.request.Credentials(u.username, u.password) "
+                                + "from TrainerEntity t join t.user u "
+                                + "where u.username = :username and u.isActive = true",
+                        Credentials.class)
+                .setParameter("username", username)
+                .uniqueResultOptional();
     }
 
     public Optional<TrainerEntity> findByUsername(String username) {
@@ -53,10 +57,6 @@ public class TrainerRepository {
                         TrainerEntity.class)
                 .setParameter("id", id)
                 .uniqueResultOptional();
-    }
-
-    public TrainerEntity update(TrainerEntity trainer) {
-        return sessionFactory.getCurrentSession().merge(trainer);
     }
 
     public List<TrainerEntity> findAllByIds(Set<Long> ids) {

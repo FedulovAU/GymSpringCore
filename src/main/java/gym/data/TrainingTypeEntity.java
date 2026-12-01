@@ -29,7 +29,7 @@ public class TrainingTypeEntity {
     private Long id;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "training_type_name", nullable = false)
+    @Column(name = "training_type_name", nullable = false, length = 255)
     private TrainingType trainingType;
 
     @Override

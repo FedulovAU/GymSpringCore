@@ -11,11 +11,14 @@ import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
 import gym.enums.TrainingType;
+import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.UserRepository;
 import gym.service.exception.AuthenticationException;
 import gym.service.exception.ProfileNotFoundException;
+import gym.service.exception.ValidationException;
+import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
 import gym.service.helper.UsernameGenerator.UsernameGenerationResult;
 import gym.service.mapper.GymMapper;
@@ -38,11 +41,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
-import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -66,6 +68,10 @@ class TraineeServiceTest {
     @Mock
     private UsernameGenerator usernameGenerator;
     @Mock
+    private PasswordGenerator passwordGenerator;
+    @Mock
+    private AuthenticationService authenticationService;
+    @Mock
     private TraineeService service;
 
     @BeforeEach
@@ -75,9 +81,15 @@ class TraineeServiceTest {
                 trainerRepository,
                 userRepository,
                 usernameGenerator,
+                passwordGenerator,
+                authenticationService,
                 new RequestValidator(),
                 new GymMapper());
-        lenient().when(traineeRepository.matchesCredentials(CREDENTIALS)).thenReturn(true);
+    }
+
+    private void reject(Credentials credentials, Role role) {
+        doThrow(new AuthenticationException("Invalid credentials."))
+                .when(authenticationService).requireValidCredentials(credentials, role);
     }
 
     private static UserEntity user() {
@@ -126,13 +138,14 @@ class TraineeServiceTest {
     void createTrainee_savesTraineeWithNewUser_returnsProfile() {
         var usernameResult = new UsernameGenerationResult(USERNAME, USERNAME, 0);
         when(usernameGenerator.generate("John", "Smith")).thenReturn(usernameResult);
+        when(passwordGenerator.generate()).thenReturn(PASSWORD);
         when(traineeRepository.save(any())).then(invocation -> {
             TraineeEntity trainee = invocation.getArgument(0);
             trainee.setId(ID);
             return trainee;
         });
 
-        var request = new CreateTrainee("John", "Smith", PASSWORD, BIRTH_DATE, "1 Main St");
+        var request = new CreateTrainee("John", "Smith", BIRTH_DATE, "1 Main St");
         Trainee result = service.createTrainee(request);
 
         var expectedTrainee = new Trainee(ID, USERNAME, "John", "Smith", BIRTH_DATE, "1 Main St");
@@ -143,38 +156,15 @@ class TraineeServiceTest {
                 && t.getDateOfBirth().equals(BIRTH_DATE)
                 && t.getAddress().equals("1 Main St")));
         verify(usernameGenerator).generate("John", "Smith");
-    }
-
-    @Test
-    void createTrainee_blankPassword_throwsBeforeTouchingDatabase() {
-        var request = new CreateTrainee("John", "Smith", " ", BIRTH_DATE, null);
-        assertThrows(IllegalArgumentException.class, () -> service.createTrainee(request));
-
-        verifyNoInteractions(traineeRepository, usernameGenerator);
+        verify(passwordGenerator).generate();
     }
 
     @Test
     void createTrainee_invalidName_throwsBeforeTouchingDatabase() {
-        var request = new CreateTrainee("John1", "Smith", PASSWORD, BIRTH_DATE, null);
-        assertThrows(IllegalArgumentException.class, () -> service.createTrainee(request));
+        var request = new CreateTrainee("John1", "Smith", BIRTH_DATE, null);
+        assertThrows(ValidationException.class, () -> service.createTrainee(request));
 
         verifyNoInteractions(traineeRepository, usernameGenerator);
-    }
-
-    @Test
-    void matchesCredentials_delegatesToRepository() {
-        when(traineeRepository.matchesCredentials(CREDENTIALS)).thenReturn(true);
-
-        assertTrue(service.matchesCredentials(CREDENTIALS));
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
-    }
-
-    @Test
-    void matchesCredentials_notMatching_returnsFalse() {
-        when(traineeRepository.matchesCredentials(CREDENTIALS)).thenReturn(false);
-
-        assertFalse(service.matchesCredentials(CREDENTIALS));
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
     }
 
     @Test
@@ -183,7 +173,7 @@ class TraineeServiceTest {
 
         var expectedTrainee = new Trainee(OTHER_ID, OTHER_USERNAME, "John", "Smith", BIRTH_DATE, "1 Main St");
         assertEquals(Optional.of(expectedTrainee), service.findByUsername(CREDENTIALS, OTHER_USERNAME));
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findByUsername(OTHER_USERNAME);
     }
 
@@ -192,18 +182,18 @@ class TraineeServiceTest {
         when(traineeRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
         assertTrue(service.findByUsername(CREDENTIALS, USERNAME).isEmpty());
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findByUsername(USERNAME);
     }
 
     @Test
     void findByUsername_invalidCredentials_throwsBeforeLookup() {
-        when(traineeRepository.matchesCredentials(CREDENTIALS)).thenReturn(false);
+        reject(CREDENTIALS, Role.TRAINEE);
 
         assertThrows(AuthenticationException.class, () -> service.findByUsername(CREDENTIALS, USERNAME));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
-        verifyNoMoreInteractions(traineeRepository);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
+        verifyNoInteractions(traineeRepository);
     }
 
     @Test
@@ -213,7 +203,7 @@ class TraineeServiceTest {
         var request = new ChangePassword(ID, "newPassword1");
         service.changePassword(CREDENTIALS, request);
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
         verify(userRepository).update(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
@@ -227,7 +217,7 @@ class TraineeServiceTest {
         var request = new ChangePassword(OTHER_ID, "newPassword1");
         assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, request));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(OTHER_ID);
         verifyNoInteractions(userRepository);
     }
@@ -239,7 +229,7 @@ class TraineeServiceTest {
         var request = new ChangePassword(ID, "newPassword1");
         assertThrows(ProfileNotFoundException.class, () -> service.changePassword(CREDENTIALS, request));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
         verifyNoInteractions(userRepository);
     }
@@ -247,21 +237,21 @@ class TraineeServiceTest {
     @Test
     void changePassword_blankPassword_throwsBeforeUpdating() {
         var request = new ChangePassword(ID, " ");
-        assertThrows(IllegalArgumentException.class, () -> service.changePassword(CREDENTIALS, request));
+        assertThrows(ValidationException.class, () -> service.changePassword(CREDENTIALS, request));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verifyNoInteractions(userRepository);
     }
 
     @Test
     void changePassword_invalidCredentials_throwsBeforeUpdating() {
-        when(traineeRepository.matchesCredentials(CREDENTIALS)).thenReturn(false);
+        reject(CREDENTIALS, Role.TRAINEE);
 
         var request = new ChangePassword(ID, "newPassword1");
         assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, request));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
-        verifyNoMoreInteractions(traineeRepository);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
+        verifyNoInteractions(traineeRepository);
         verifyNoInteractions(userRepository);
     }
 
@@ -269,7 +259,7 @@ class TraineeServiceTest {
     void updateTrainee_partialRequest_changesProvidedFieldsAndKeepsUsername() {
         TraineeEntity trainee = trainee();
         when(traineeRepository.findById(ID)).thenReturn(Optional.of(trainee));
-        when(traineeRepository.update(any())).then(returnsFirstArg());
+        when(traineeRepository.save(any())).then(returnsFirstArg());
         LocalDate newBirthDate = LocalDate.of(1991, 1, 1);
 
         var request = new UpdateTrainee(ID, null, "Brown", newBirthDate, null);
@@ -277,14 +267,15 @@ class TraineeServiceTest {
 
         var expectedTrainee = new Trainee(ID, USERNAME, "John", "Brown", newBirthDate, "1 Main St");
         assertEquals(expectedTrainee, result);
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
-        verify(traineeRepository).update(argThat(t -> t != trainee
+        verify(traineeRepository).save(argThat(t -> t != trainee
                 && t.getId().equals(ID)
                 && t.getUser().getId().equals(USER_ID)
                 && t.getUser().getLastName().equals("Brown")
                 && t.getDateOfBirth().equals(newBirthDate)
-                && t.getTrainers() == trainee.getTrainers()));
+                && t.getTrainers() == trainee.getTrainers()
+                && t.getTrainings() == trainee.getTrainings()));
     }
 
     @Test
@@ -304,7 +295,7 @@ class TraineeServiceTest {
         service.updateAssignedTrainers(CREDENTIALS, request);
 
         assertEquals(Set.of(keptTrainer, addedTrainer), trainee.getTrainers());
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
         verify(trainerRepository).findAllByIds(trainerIds);
     }
@@ -322,7 +313,7 @@ class TraineeServiceTest {
                 () -> service.updateAssignedTrainers(CREDENTIALS, request));
 
         assertTrue(trainee.getTrainers().isEmpty());
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
         verify(trainerRepository).findAllByIds(trainerIds);
     }
@@ -336,9 +327,9 @@ class TraineeServiceTest {
         assertThrows(AuthenticationException.class, () -> service.updateTrainee(CREDENTIALS, request));
 
         assertEquals("John", otherTrainee.getUser().getFirstName());
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(OTHER_ID);
-        verify(traineeRepository, never()).update(any());
+        verify(traineeRepository, never()).save(any());
     }
 
     @Test
@@ -347,19 +338,19 @@ class TraineeServiceTest {
 
         var request = new UpdateTrainee(ID, "Jack", null, null, null);
         assertThrows(ProfileNotFoundException.class, () -> service.updateTrainee(CREDENTIALS, request));
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
     }
 
     @Test
     void updateTrainee_invalidCredentials_throwsBeforeLookup() {
-        when(traineeRepository.matchesCredentials(CREDENTIALS)).thenReturn(false);
+        reject(CREDENTIALS, Role.TRAINEE);
 
         var request = new UpdateTrainee(ID, "Jack", null, null, null);
         assertThrows(AuthenticationException.class, () -> service.updateTrainee(CREDENTIALS, request));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
-        verifyNoMoreInteractions(traineeRepository);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
+        verifyNoInteractions(traineeRepository);
     }
 
     @Test
@@ -371,7 +362,7 @@ class TraineeServiceTest {
 
         assertFalse(isActive);
         assertTrue(trainee.getUser().isActive());
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
         verify(userRepository).update(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
@@ -386,19 +377,19 @@ class TraineeServiceTest {
         assertThrows(AuthenticationException.class, () -> service.switchActive(CREDENTIALS, OTHER_ID));
 
         assertTrue(otherTrainee.getUser().isActive());
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(OTHER_ID);
         verifyNoInteractions(userRepository);
     }
 
     @Test
     void switchActive_rejectedCredentials_throwsAndChangesNothing() {
-        when(traineeRepository.matchesCredentials(CREDENTIALS)).thenReturn(false);
+        reject(CREDENTIALS, Role.TRAINEE);
 
         assertThrows(AuthenticationException.class, () -> service.switchActive(CREDENTIALS, ID));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
-        verifyNoMoreInteractions(traineeRepository);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
+        verifyNoInteractions(traineeRepository);
     }
 
     @Test
@@ -406,9 +397,9 @@ class TraineeServiceTest {
         TraineeEntity trainee = trainee();
         when(traineeRepository.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
 
-        service.deleteProfile(CREDENTIALS);
+        service.deleteProfile(CREDENTIALS, USERNAME);
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).delete(trainee);
         verify(traineeRepository).findByUsername(USERNAME);
     }
@@ -417,20 +408,29 @@ class TraineeServiceTest {
     void deleteProfile_missing_throwsAndDeletesNothing() {
         when(traineeRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
-        assertThrows(ProfileNotFoundException.class, () -> service.deleteProfile(CREDENTIALS));
+        assertThrows(ProfileNotFoundException.class, () -> service.deleteProfile(CREDENTIALS, USERNAME));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository, never()).delete(any());
         verify(traineeRepository).findByUsername(USERNAME);
     }
 
     @Test
+    void deleteProfile_usernameOfOtherTrainee_throwsAndDeletesNothing() {
+        assertThrows(AuthenticationException.class,
+                () -> service.deleteProfile(CREDENTIALS, OTHER_USERNAME));
+
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
+        verifyNoInteractions(traineeRepository);
+    }
+
+    @Test
     void deleteProfile_invalidCredentials_throwsAndDeletesNothing() {
-        when(traineeRepository.matchesCredentials(CREDENTIALS)).thenReturn(false);
+        reject(CREDENTIALS, Role.TRAINEE);
 
-        assertThrows(AuthenticationException.class, () -> service.deleteProfile(CREDENTIALS));
+        assertThrows(AuthenticationException.class, () -> service.deleteProfile(CREDENTIALS, USERNAME));
 
-        verify(traineeRepository).matchesCredentials(CREDENTIALS);
-        verifyNoMoreInteractions(traineeRepository);
+        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
+        verifyNoInteractions(traineeRepository);
     }
 }
