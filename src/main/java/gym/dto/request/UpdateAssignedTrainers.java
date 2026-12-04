@@ -1,8 +1,10 @@
 package gym.dto.request;
 
+import jakarta.validation.constraints.NotNull;
+
 import java.util.Set;
 
 public record UpdateAssignedTrainers(
         long traineeId,
-        Set<Long> trainerIds) {
+        @NotNull(message = "Trainer ids are required.") Set<Long> trainerIds) {
 }

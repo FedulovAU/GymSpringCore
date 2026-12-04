@@ -60,8 +60,9 @@ public class TraineeRepository {
     public List<TrainerEntity> findTrainersNotAssigned(String traineeUsername) {
         return sessionFactory.getCurrentSession()
                 .createSelectionQuery(
-                        "select trainer from TrainerEntity trainer join fetch trainer.user join fetch trainer.specialization "
-                                + "where trainer not in ("
+                        "select trainer from TrainerEntity trainer join fetch trainer.user u "
+                                + "join fetch trainer.specialization "
+                                + "where u.isActive = true and trainer not in ("
                                 + "select at from TraineeEntity trainee join trainee.trainers at "
                                 + "where trainee.user.username = :traineeUsername)",
                         TrainerEntity.class)

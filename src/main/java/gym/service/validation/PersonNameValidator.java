@@ -1,0 +1,26 @@
+package gym.service.validation;
+
+import jakarta.validation.ConstraintValidator;
+import jakarta.validation.ConstraintValidatorContext;
+
+public class PersonNameValidator implements ConstraintValidator<PersonName, String> {
+    private static final String NAME_PATTERN = "\\p{L}+";
+
+    private String field;
+
+    @Override
+    public void initialize(PersonName annotation) {
+        field = annotation.field();
+    }
+
+    @Override
+    public boolean isValid(String name, ConstraintValidatorContext context) {
+        if (name == null) {
+            return Violations.reject(context, field + " is required.");
+        }
+        if (!name.matches(NAME_PATTERN)) {
+            return Violations.reject(context, field + " must contain only letters.");
+        }
+        return true;
+    }
+}

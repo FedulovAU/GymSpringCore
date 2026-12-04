@@ -9,11 +9,15 @@ import gym.dto.request.AddTraining;
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.CreateTrainer;
+import gym.dto.request.Credentials;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainee;
+import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
+import gym.dto.response.TrainerRegistration;
 import gym.dto.response.Training;
+import gym.dto.response.TrainingTypeReference;
 import gym.service.helper.UsernameGenerator;
 import org.springframework.stereotype.Component;
 
@@ -21,33 +25,58 @@ import java.util.Optional;
 
 @Component
 public class GymMapper {
+    public TraineeRegistration toTraineeRegistration(TraineeEntity trainee) {
+        return new TraineeRegistration(toTrainee(trainee), toCredentials(trainee.getUser()));
+    }
+
+    public TrainerRegistration toTrainerRegistration(TrainerEntity trainer) {
+        return new TrainerRegistration(toTrainer(trainer), toCredentials(trainer.getUser()));
+    }
+
+    public TrainingTypeReference toTrainingTypeReference(TrainingTypeEntity trainingType) {
+        return new TrainingTypeReference(trainingType.getId(), trainingType.getTrainingType());
+    }
 
     public Trainee toTrainee(TraineeEntity trainee) {
         UserEntity user = trainee.getUser();
+        var trainers = trainee.getTrainers().stream()
+                .map(this::toTrainerWithoutTrainees)
+                .toList();
+
         return new Trainee(
                 trainee.getId(),
                 user.getUsername(),
                 user.getFirstName(),
                 user.getLastName(),
                 trainee.getDateOfBirth(),
-                trainee.getAddress());
+                trainee.getAddress(),
+                trainers);
     }
 
     public Trainer toTrainer(TrainerEntity trainer) {
         UserEntity user = trainer.getUser();
+        var trainees = trainer.getTrainees().stream()
+                .map(this::toTraineeWithoutTrainers)
+                .toList();
+
         return new Trainer(
                 trainer.getId(),
                 user.getUsername(),
                 user.getFirstName(),
                 user.getLastName(),
-                trainer.getSpecialization().getTrainingType());
+                trainer.getSpecialization().getTrainingType(),
+                trainees);
+    }
+
+    private static Credentials toCredentials(UserEntity user) {
+        return new Credentials(user.getUsername(), user.getPassword());
     }
 
     public Training toTraining(TrainingEntity training) {
         return new Training(
                 training.getId(),
-                toTrainee(training.getTrainee()),
-                toTrainer(training.getTrainer()),
+                toTraineeWithoutTrainers(training.getTrainee()),
+                toTrainerWithoutTrainees(training.getTrainer()),
                 training.getTrainingName(),
                 training.getTrainingType().getTrainingType(),
                 training.getTrainingDate(),
@@ -96,17 +125,14 @@ public class GymMapper {
         updatedTrainer.setId(trainer.getId());
         updatedTrainer.setUser(toUpdatedUser(trainer.getUser(), request.firstName(), request.lastName()));
         updatedTrainer.setSpecialization(specialization.orElse(trainer.getSpecialization()));
+        updatedTrainer.setTrainees(trainer.getTrainees());
         return updatedTrainer;
     }
 
     private static UserEntity toUpdatedUser(UserEntity user, String firstName, String lastName) {
         var updatedUser = copyUser(user);
-        if (firstName != null) {
-            updatedUser.setFirstName(firstName);
-        }
-        if (lastName != null) {
-            updatedUser.setLastName(lastName);
-        }
+        updatedUser.setFirstName(firstName);
+        updatedUser.setLastName(lastName);
         return updatedUser;
     }
 
@@ -167,5 +193,29 @@ public class GymMapper {
         trainerEntity.setSpecialization(specialization);
 
         return trainerEntity;
+    }
+
+    public Trainer toTrainerWithoutTrainees(TrainerEntity trainer) {
+
+        UserEntity user = trainer.getUser();
+        return new Trainer(
+                trainer.getId(),
+                user.getUsername(),
+                user.getFirstName(),
+                user.getLastName(),
+                trainer.getSpecialization().getTrainingType(),
+                null);
+    }
+
+    private Trainee toTraineeWithoutTrainers(TraineeEntity trainee) {
+        UserEntity user = trainee.getUser();
+        return new Trainee(
+                trainee.getId(),
+                user.getUsername(),
+                user.getFirstName(),
+                user.getLastName(),
+                trainee.getDateOfBirth(),
+                trainee.getAddress(),
+                null);
     }
 }
