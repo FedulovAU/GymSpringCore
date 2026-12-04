@@ -21,7 +21,7 @@ public class TraineeRepository {
 
     public TraineeEntity save(TraineeEntity trainee) {
         Session session = sessionFactory.getCurrentSession();
-        if (trainee.getId() == null) {
+        if (trainee.getId() == null && !session.contains(trainee)) {
             session.persist(trainee);
             return trainee;
         }
