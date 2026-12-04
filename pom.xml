@@ -28,6 +28,8 @@
         <hibernate.version>7.4.17.Final</hibernate.version>
         <postgresql.version>42.7.15</postgresql.version>
         <tomcat.version>11.0.29</tomcat.version>
+        <hibernate-validator.version>9.2.0.Final</hibernate-validator.version>
+        <expressly.version>6.0.0</expressly.version>
     </properties>
 
     <dependencyManagement>
@@ -78,6 +80,16 @@
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>
             <version>${hibernate.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.hibernate.validator</groupId>
+            <artifactId>hibernate-validator</artifactId>
+            <version>${hibernate-validator.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.expressly</groupId>
+            <artifactId>expressly</artifactId>
+            <version>${expressly.version}</version>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
