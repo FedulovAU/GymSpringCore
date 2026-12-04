@@ -5,7 +5,10 @@ import gym.dto.request.AddTraining;
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.CreateTrainer;
+import gym.dto.request.TraineeTrainingsFilter;
+import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.request.UpdateTrainee;
+import gym.enums.TrainingType;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorFactory;
 import jakarta.validation.ConstraintViolation;
@@ -107,6 +110,53 @@ class RequestValidationTest {
                 "Training date cannot be scheduled in the past or within 15 minutes from now.",
                 "Training duration must be at least 15 minutes.");
         assertEquals(expected, messages(request));
+    }
+
+    @Test
+    void traineeTrainingsFilter_allFields_hasNoViolations() {
+        var request = new TraineeTrainingsFilter(
+                "John_Smith", BIRTH_DATE, BIRTH_DATE, "Anna", TrainingType.CROSSFIT);
+
+        assertTrue(messages(request).isEmpty());
+    }
+
+    @Test
+    void traineeTrainingsFilter_blankUsernameAndBadTrainerName_reportsBoth() {
+        var request = new TraineeTrainingsFilter(" ", null, null, "Anna1", null);
+
+        var expected = Set.of("Trainee username is required.", "Trainer name must contain only letters.");
+        assertEquals(expected, messages(request));
+    }
+
+    @Test
+    void trainerTrainingsFilter_onlyUsername_hasNoViolations() {
+        var request = new TrainerTrainingsFilter("Anna_Lee", null, null, null);
+
+        assertTrue(messages(request).isEmpty());
+    }
+
+    @Test
+    void trainerTrainingsFilter_missingUsernameAndBadTraineeName_reportsBoth() {
+        var request = new TrainerTrainingsFilter(null, null, null, "John 1");
+
+        var expected = Set.of("Trainer username is required.", "Trainee name must contain only letters.");
+        assertEquals(expected, messages(request));
+    }
+
+    @Test
+    void traineeTrainingsFilter_fromDateAfterToDate_reportsInvalidPeriod() {
+        var dayBefore = BIRTH_DATE.minusDays(1);
+        var request = new TraineeTrainingsFilter("John_Smith", BIRTH_DATE, dayBefore, null, null);
+
+        assertEquals(Set.of("From date must not be after to date."), messages(request));
+    }
+
+    @Test
+    void trainerTrainingsFilter_fromDateAfterToDate_reportsInvalidPeriod() {
+        var dayBefore = BIRTH_DATE.minusDays(1);
+        var request = new TrainerTrainingsFilter("Anna_Lee", BIRTH_DATE, dayBefore, null);
+
+        assertEquals(Set.of("From date must not be after to date."), messages(request));
     }
 
     private record PropertiesConstraintValidatorFactory(ConstraintValidatorFactory defaultFactory)

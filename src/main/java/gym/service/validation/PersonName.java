@@ -14,6 +14,8 @@ import java.lang.annotation.Target;
 public @interface PersonName {
     String field();
 
+    boolean required() default true;
+
     String message() default "Name is invalid.";
 
     Class<?>[] groups() default {};

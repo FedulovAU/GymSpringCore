@@ -12,12 +12,10 @@ import gym.dto.response.Trainer;
 import gym.dto.response.Training;
 import gym.dto.response.TrainingTypeReference;
 import gym.enums.Role;
-import gym.enums.TrainingType;
 import gym.service.TraineeService;
 import gym.service.TrainingService;
 import gym.service.exception.ProfileNotFoundException;
 import jakarta.validation.Valid;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -27,11 +25,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -84,15 +80,10 @@ public class TraineeController {
         traineeService.switchActive(credentials, id);
     }
 
-    @GetMapping("/{username}/trainings")
+    @PostMapping("/trainings")
     public List<Training> getTrainings(
             Credentials credentials,
-            @PathVariable String username,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
-            @RequestParam(required = false) String trainerName,
-            @RequestParam(required = false) TrainingType trainingType) {
-        var filter = new TraineeTrainingsFilter(username, fromDate, toDate, trainerName, trainingType);
+            @Valid @RequestBody TraineeTrainingsFilter filter) {
         return trainingService.getTraineeTrainings(credentials, filter);
     }
 

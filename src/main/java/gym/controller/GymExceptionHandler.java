@@ -3,12 +3,12 @@ package gym.controller;
 import gym.service.exception.AuthenticationException;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
+import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
-import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -41,8 +41,8 @@ public class GymExceptionHandler extends ResponseEntityExceptionHandler {
             HttpHeaders headers,
             HttpStatusCode status,
             WebRequest request) {
-        var detail = exception.getBindingResult().getFieldErrors().stream()
-                .map(FieldError::getDefaultMessage)
+        var detail = exception.getBindingResult().getAllErrors().stream()
+                .map(MessageSourceResolvable::getDefaultMessage)
                 .sorted()
                 .collect(Collectors.joining(" "));
         var problem = ProblemDetail.forStatusAndDetail(status, detail);

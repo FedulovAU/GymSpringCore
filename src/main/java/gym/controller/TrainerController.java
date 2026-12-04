@@ -14,7 +14,6 @@ import gym.service.TrainerService;
 import gym.service.TrainingService;
 import gym.service.exception.ProfileNotFoundException;
 import jakarta.validation.Valid;
-import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -23,11 +22,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import java.time.LocalDate;
 import java.util.List;
 
 @RestController
@@ -73,14 +70,10 @@ public class TrainerController {
         return trainerService.getTrainersNotAssignedToTrainee(credentials, traineeUsername);
     }
 
-    @GetMapping("/{username}/trainings")
+    @PostMapping("/trainings")
     public List<Training> getTrainings(
             Credentials credentials,
-            @PathVariable String username,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fromDate,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate toDate,
-            @RequestParam(required = false) String traineeName) {
-        var filter = new TrainerTrainingsFilter(username, fromDate, toDate, traineeName);
+            @Valid @RequestBody TrainerTrainingsFilter filter) {
         return trainingService.getTrainerTrainings(credentials, filter);
     }
 
