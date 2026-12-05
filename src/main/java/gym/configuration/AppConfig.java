@@ -1,6 +1,7 @@
 package gym.configuration;
 
 import gym.controller.CredentialsArgumentResolver;
+import gym.controller.RestCallLoggingInterceptor;
 import gym.controller.TraceIdInterceptor;
 import org.springframework.context.annotation.ComponentScan;
 import org.springframework.context.annotation.Configuration;
@@ -26,5 +27,6 @@ public class AppConfig implements WebMvcConfigurer {
     @Override
     public void addInterceptors(InterceptorRegistry registry) {
         registry.addInterceptor(new TraceIdInterceptor());
+        registry.addInterceptor(new RestCallLoggingInterceptor());
     }
 }
