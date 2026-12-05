@@ -7,6 +7,7 @@ import gym.dto.request.CreateTrainer;
 import gym.dto.request.Credentials;
 import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainer;
+import gym.dto.response.TrainerRegistration;
 import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
@@ -17,7 +18,6 @@ import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
 import gym.service.mapper.GymMapper;
-import gym.service.validation.RequestValidator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,7 +35,6 @@ public class TrainerService {
     private final UsernameGenerator usernameGenerator;
     private final PasswordGenerator passwordGenerator;
     private final AuthenticationService authenticationService;
-    private final RequestValidator requestValidator;
     private final GymMapper gymMapper;
 
     public TrainerService(
@@ -46,7 +45,6 @@ public class TrainerService {
             UsernameGenerator usernameGenerator,
             PasswordGenerator passwordGenerator,
             AuthenticationService authenticationService,
-            RequestValidator requestValidator,
             GymMapper gymMapper) {
         this.trainerRepository = trainerRepository;
         this.traineeRepository = traineeRepository;
@@ -55,17 +53,15 @@ public class TrainerService {
         this.usernameGenerator = usernameGenerator;
         this.passwordGenerator = passwordGenerator;
         this.authenticationService = authenticationService;
-        this.requestValidator = requestValidator;
         this.gymMapper = gymMapper;
     }
 
     @Transactional
-    public Trainer createTrainer(CreateTrainer request) {
-        requestValidator.validateCreateTrainerRequest(request);
-
+    public TrainerRegistration createTrainer(CreateTrainer request) {
+        var notFoundMessage = "Training type '" + request.specialization() + "' not found.";
         TrainingTypeEntity specialization = trainingTypeRepository
                 .findByType(request.specialization())
-                .orElseThrow(() -> new ProfileNotFoundException("Training type '" + request.specialization() + "' not found."));
+                .orElseThrow(() -> new ProfileNotFoundException(notFoundMessage));
 
         var usernameResult = usernameGenerator.generate(request.firstName(), request.lastName());
         String password = passwordGenerator.generate();
@@ -73,7 +69,7 @@ public class TrainerService {
         trainerEntity = trainerRepository.save(trainerEntity);
 
         log.info("createTrainer completed, trainerId={}.", trainerEntity.getId());
-        return gymMapper.toTrainer(trainerEntity);
+        return gymMapper.toTrainerRegistration(trainerEntity);
     }
 
     @Transactional(readOnly = true)
@@ -86,7 +82,6 @@ public class TrainerService {
     @Transactional
     public void changePassword(Credentials credentials, ChangePassword request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
-        requestValidator.validateChangePasswordRequest(request);
 
         TrainerEntity trainer = getOwnedTrainer(credentials, request.userId());
         var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), request);
@@ -97,7 +92,6 @@ public class TrainerService {
     @Transactional
     public Trainer updateTrainer(Credentials credentials, UpdateTrainer request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
-        requestValidator.validateUpdateTrainerRequest(request);
 
         TrainerEntity trainer = getOwnedTrainer(credentials, request.userId());
         Optional<TrainingTypeEntity> specialization = request.specialization() == null
@@ -132,7 +126,7 @@ public class TrainerService {
         }
 
         return traineeRepository.findTrainersNotAssigned(traineeUsername).stream()
-                .map(gymMapper::toTrainer)
+                .map(gymMapper::toTrainerWithoutTrainees)
                 .toList();
     }
 

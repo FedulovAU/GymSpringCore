@@ -24,8 +24,8 @@ INSERT INTO training_type (id, training_type_name) VALUES
 
 CREATE TABLE trainee (
     id             BIGINT       GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    date_of_birth  DATE         NOT NULL,
-    address        VARCHAR(255) NOT NULL,
+    date_of_birth  DATE,
+    address        VARCHAR(255),
     user_id        BIGINT       NOT NULL,
     CONSTRAINT uq_trainee_user UNIQUE (user_id),
     CONSTRAINT fk_trainee_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE

@@ -9,6 +9,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToMany;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
@@ -18,6 +19,9 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
+
+import java.util.HashSet;
+import java.util.Set;
 
 @Entity
 @Table(name = "trainer", uniqueConstraints = {
@@ -43,6 +47,9 @@ public class TrainerEntity {
             foreignKey = @ForeignKey(name = "fk_trainer_specialization"))
     @OnDelete(action = OnDeleteAction.RESTRICT)
     private TrainingTypeEntity specialization;
+
+    @ManyToMany(mappedBy = "trainers")
+    private Set<TraineeEntity> trainees = new HashSet<>();
 
     @Override
     public int hashCode() {

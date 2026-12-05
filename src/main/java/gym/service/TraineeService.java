@@ -8,6 +8,7 @@ import gym.dto.request.Credentials;
 import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
+import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
 import gym.enums.Role;
 import gym.repository.TraineeRepository;
@@ -18,7 +19,6 @@ import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
 import gym.service.mapper.GymMapper;
-import gym.service.validation.RequestValidator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,7 +36,6 @@ public class TraineeService {
     private final UsernameGenerator usernameGenerator;
     private final PasswordGenerator passwordGenerator;
     private final AuthenticationService authenticationService;
-    private final RequestValidator requestValidator;
     private final GymMapper gymMapper;
 
     public TraineeService(
@@ -46,7 +45,6 @@ public class TraineeService {
             UsernameGenerator usernameGenerator,
             PasswordGenerator passwordGenerator,
             AuthenticationService authenticationService,
-            RequestValidator requestValidator,
             GymMapper gymMapper) {
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
@@ -54,21 +52,18 @@ public class TraineeService {
         this.usernameGenerator = usernameGenerator;
         this.passwordGenerator = passwordGenerator;
         this.authenticationService = authenticationService;
-        this.requestValidator = requestValidator;
         this.gymMapper = gymMapper;
     }
 
     @Transactional
-    public Trainee createTrainee(CreateTrainee request) {
-        requestValidator.validateCreateTraineeRequest(request);
-
+    public TraineeRegistration createTrainee(CreateTrainee request) {
         var usernameResult = usernameGenerator.generate(request.firstName(), request.lastName());
         String password = passwordGenerator.generate();
         var traineeEntity = gymMapper.toTraineeEntity(request, usernameResult, password);
         traineeEntity = traineeRepository.save(traineeEntity);
 
         log.info("createTrainee completed, traineeId={}.", traineeEntity.getId());
-        return gymMapper.toTrainee(traineeEntity);
+        return gymMapper.toTraineeRegistration(traineeEntity);
     }
 
     @Transactional(readOnly = true)
@@ -81,7 +76,6 @@ public class TraineeService {
     @Transactional
     public void changePassword(Credentials credentials, ChangePassword request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
-        requestValidator.validateChangePasswordRequest(request);
 
         TraineeEntity trainee = getOwnedTrainee(credentials, request.userId());
         var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), request);
@@ -92,7 +86,6 @@ public class TraineeService {
     @Transactional
     public Trainee updateTrainee(Credentials credentials, UpdateTrainee request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
-        requestValidator.validateUpdateTraineeRequest(request);
 
         TraineeEntity trainee = getOwnedTrainee(credentials, request.userId());
         var updatedTrainee = gymMapper.toUpdatedTrainee(trainee, request);
@@ -114,7 +107,7 @@ public class TraineeService {
 
         Set<TrainerEntity> assignedTrainers = trainee.getTrainers();
         // If we assign new collection instance directly,
-        // hybernate will delete all existing relations and insert new ones,
+        // hibernate will delete all existing relations and insert new ones,
         // which is not efficient.
         assignedTrainers.retainAll(trainers);
         assignedTrainers.addAll(trainers);
@@ -122,7 +115,7 @@ public class TraineeService {
         log.info("updateAssignedTrainers completed, traineeId={}, trainerIds={}.",
                 trainee.getId(), request.trainerIds());
         return trainers.stream()
-                .map(gymMapper::toTrainer)
+                .map(gymMapper::toTrainerWithoutTrainees)
                 .toList();
     }
 
