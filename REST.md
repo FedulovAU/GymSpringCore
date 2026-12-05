@@ -1,19 +1,7 @@
 # REST API
 
-The application starts an embedded Tomcat on port `8080` (set `SERVER_PORT` to change it).
-All examples use `http://localhost:8080` and the seed data from `db/02_data.sql`.
-
-## Conventions
-
-- Request and response bodies are JSON. Send `Content-Type: application/json` with a body.
-- Dates are `yyyy-MM-dd`, date-times are `yyyy-MM-ddTHH:mm:ss`.
-- Training types: `BODY_BUILDING`, `CROSSFIT`, `FITNESS`.
-- Limits named `validation.*` are set in `application.properties`, see
-  [Configuration](README.md#configuration).
-- Ids in paths and bodies (`id`, `userId`, `traineeId`, `trainerId`) are trainee or trainer ids,
-  not `users` table ids.
-- Fields that are not loaded are `null`: a trainer inside a trainee has `"trainees": null`, and the
-  other way around.
+The application starts an embedded Tomcat on port `8080`.
+All examples use `http://localhost:8080`.
 
 ## Authentication
 
@@ -96,22 +84,22 @@ Creates a trainee and returns the profile with the generated credentials. The us
 ```bash
 curl -i -X POST http://localhost:8080/trainees \
   -H "Content-Type: application/json" \
-  -d '{"firstName": "Olga", "lastName": "Petrova", "dateOfBirth": "1999-04-12", "address": "9 Maple St"}'
+  -d '{"firstName": "Emily", "lastName": "Carter", "dateOfBirth": "1999-04-12", "address": "9 Maple St"}'
 ```
 
 ```json
 {
   "trainee": {
     "id": 5,
-    "username": "Olga_Petrova",
-    "firstName": "Olga",
-    "lastName": "Petrova",
+    "username": "Emily_Carter",
+    "firstName": "Emily",
+    "lastName": "Carter",
     "dateOfBirth": "1999-04-12",
     "address": "9 Maple St",
     "trainers": []
   },
   "credentials": {
-    "username": "Olga_Petrova",
+    "username": "Emily_Carter",
     "password": "x7Kp2QmLz9"
   }
 }
@@ -293,21 +281,21 @@ passwords are generated as for trainees. `firstName` and `lastName` are required
 ```bash
 curl -i -X POST http://localhost:8080/trainers \
   -H "Content-Type: application/json" \
-  -d '{"firstName": "Ivan", "lastName": "Orlov", "specialization": "CROSSFIT"}'
+  -d '{"firstName": "Ryan", "lastName": "Walker", "specialization": "CROSSFIT"}'
 ```
 
 ```json
 {
   "trainer": {
     "id": 5,
-    "username": "Ivan_Orlov",
-    "firstName": "Ivan",
-    "lastName": "Orlov",
+    "username": "Ryan_Walker",
+    "firstName": "Ryan",
+    "lastName": "Walker",
     "specialization": "CROSSFIT",
     "trainees": []
   },
   "credentials": {
-    "username": "Ivan_Orlov",
+    "username": "Ryan_Walker",
     "password": "Rt5bN8wQe2"
   }
 }
