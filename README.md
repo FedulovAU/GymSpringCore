@@ -39,6 +39,11 @@ Run all commands from the project root folder.
 The database container keeps running between application starts, so step 1 is needed only once
 per session.
 
+## REST API
+
+The application serves a REST API on `http://localhost:8080`. See [REST.md](REST.md) for
+authentication, errors, and every endpoint with a request and response example.
+
 ## Database
 
 ### Connection
@@ -89,14 +94,20 @@ to start if one is missing.
 
 | Property | Default value | Meaning |
 |---|---|---|
-| `trainingDurationMinutesMin` | `15` | Shortest allowed training, in minutes. |
-| `scheduleGapMinutesMin` | `15` | How many minutes from now a training can start at the earliest. |
-| `minTraineeAge` | `5` | Youngest allowed trainee age, in years. |
-| `passwordMinLength` | `10` | Shortest allowed password. |
+| `validation.training-duration-minutes-min` | `15` | Shortest allowed training, in minutes. |
+| `validation.schedule-gap-minutes-min` | `15` | How many minutes from now a training can start at the earliest. |
+| `validation.min-trainee-age` | `5` | Youngest allowed trainee age, in years. |
+| `validation.password-min-length` | `10` | Shortest allowed password. |
 | `db.driver`, `db.url`, `db.user`, `db.password` | see file | Database connection, built from the variables above. |
+| `hibernate.entity-package` | `gym.data` | Package scanned for entities. |
 | `hibernate.hbm2ddl.database-action` | `validate` | What Hibernate does with the schema on start. |
+| `hibernate.physical-naming-strategy` | snake case | How Hibernate maps entity and field names to tables and columns. |
+| `server.port` | `8080` | HTTP port of the embedded Tomcat. Overridden by the `SERVER_PORT` variable. |
+| `server.context-path` | empty | Path prefix of all API calls. |
+| `server.base-dir` | `${java.io.tmpdir}/gym-tomcat` | Tomcat working folder. |
 
-`RequestValidatorTest` reads the same file, so its limit tests follow these values.
+`RequestValidationTest` doesn't read this file: it sets the same limits in code. If you change a
+`validation.*` value, change it in the test too.
 
 ## Logging
 
