@@ -59,7 +59,7 @@ public class TrainerController {
         return trainerService.updateTrainer(credentials, id, request);
     }
 
-    @PutMapping("/{id}/password")
+    @PatchMapping("/{id}/password")
     public void changePassword(
             Credentials credentials,
             @PathVariable long id,

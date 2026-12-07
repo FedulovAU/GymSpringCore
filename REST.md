@@ -12,8 +12,9 @@ Every call except registration needs the caller's credentials in two headers:
 | `X-Username` | Username, e.g. `John_Smith` |
 | `X-Password` | Password, e.g. `u1egUEoOeN` |
 
-`/trainees/**` calls need trainee credentials; `/trainers/**` and `/trainings` calls need trainer
-credentials. Calls that change a profile also check that the credentials belong to that profile.
+`/trainees/**` and `GET /trainings/training-types` calls need trainee credentials;
+`/trainers/**` and `POST /trainings` calls need trainer credentials. Calls that change a profile also
+check that the credentials belong to that profile.
 
 ## Tracing
 
@@ -50,20 +51,20 @@ Errors are returned as `application/problem+json`:
 | `GET` | `/trainees?username=` | trainee | [Get a trainee profile](#get-a-trainee-profile) |
 | `PUT` | `/trainees/{id}` | trainee | [Update a trainee profile](#update-a-trainee-profile) |
 | `DELETE` | `/trainees?username=` | trainee | [Delete a trainee profile](#delete-a-trainee-profile) |
-| `PUT` | `/trainees/{id}/password` | trainee | [Change a trainee password](#change-a-trainee-password) |
+| `PATCH` | `/trainees/{id}/password` | trainee | [Change a trainee password](#change-a-trainee-password) |
 | `PUT` | `/trainees/{id}/trainers` | trainee | [Update assigned trainers](#update-assigned-trainers) |
 | `PATCH` | `/trainees/{id}/switch-active` | trainee | [Activate or deactivate a trainee](#activate-or-deactivate-a-trainee) |
 | `POST` | `/trainees/trainings` | trainee | [Find trainee trainings](#find-trainee-trainings) |
-| `GET` | `/trainees/training-types` | trainee | [List training types](#list-training-types) |
 | `POST` | `/trainers` | none | [Register a trainer](#register-a-trainer) |
 | `GET` | `/trainers?username=` | trainer | [Get a trainer profile](#get-a-trainer-profile) |
 | `PUT` | `/trainers/{id}` | trainer | [Update a trainer profile](#update-a-trainer-profile) |
-| `PUT` | `/trainers/{id}/password` | trainer | [Change a trainer password](#change-a-trainer-password) |
+| `PATCH` | `/trainers/{id}/password` | trainer | [Change a trainer password](#change-a-trainer-password) |
 | `PATCH` | `/trainers/{id}/switch-active` | trainer | [Activate or deactivate a trainer](#activate-or-deactivate-a-trainer) |
 | `GET` | `/trainers/not-assigned?traineeUsername=` | trainer | [Find trainers not assigned to a trainee](#find-trainers-not-assigned-to-a-trainee) |
 | `POST` | `/trainers/trainings` | trainer | [Find trainer trainings](#find-trainer-trainings) |
 | `GET` | `/trainers/training-types` | trainer | [List training types](#list-training-types) |
 | `POST` | `/trainings` | trainer | [Add a training](#add-a-training) |
+| `GET` | `/trainings/training-types` | trainee | [List training types](#list-training-types) |
 
 ## Trainees
 
@@ -153,7 +154,7 @@ curl -i -X PUT http://localhost:8080/trainees/1 \
 
 ### Delete a trainee profile
 
-`DELETE /trainees?username={username}` → `200 OK`, empty body
+`DELETE /trainees?username={username}` → `204 No Content`, empty body
 
 Deletes the trainee, its trainings and trainer assignments. The credentials must belong to that
 trainee.
@@ -165,14 +166,14 @@ curl -i -X DELETE "http://localhost:8080/trainees?username=Kate_Green" \
 
 ### Change a trainee password
 
-`PUT /trainees/{id}/password` → `200 OK`, empty body
+`PATCH /trainees/{id}/password` → `200 OK`, empty body
 
 Sets a new password for the trainee with this id; the credentials must belong to it.
 `newPassword` must be at least `validation.password-min-length` characters long
 and must differ from the old password.
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainees/1/password \
+curl -i -X PATCH http://localhost:8080/trainees/1/password \
   -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN" \
   -H "Content-Type: application/json" \
   -d '{"newPassword": "NewSecret123"}'
@@ -249,24 +250,6 @@ curl -i -X POST http://localhost:8080/trainees/trainings \
     "trainingDate": "2026-12-01T09:00:00",
     "trainingDurationMinutes": 60
   }
-]
-```
-
-### List training types
-
-`GET /trainees/training-types` with trainee credentials, or `GET /trainers/training-types` with
-trainer credentials → `200 OK`
-
-```bash
-curl -i http://localhost:8080/trainees/training-types \
-  -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN"
-```
-
-```json
-[
-  {"id": 1, "trainingType": "BODY_BUILDING"},
-  {"id": 2, "trainingType": "CROSSFIT"},
-  {"id": 3, "trainingType": "FITNESS"}
 ]
 ```
 
@@ -348,13 +331,13 @@ curl -i -X PUT http://localhost:8080/trainers/3 \
 
 ### Change a trainer password
 
-`PUT /trainers/{id}/password` → `200 OK`, empty body
+`PATCH /trainers/{id}/password` → `200 OK`, empty body
 
 Same as [Change a trainee password](#change-a-trainee-password), with trainer credentials and
 the trainer id in the path.
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainers/1/password \
+curl -i -X PATCH http://localhost:8080/trainers/1/password \
   -H "X-Username: Anna_Lee" -H "X-Password: afJVUpZxuZ" \
   -H "Content-Type: application/json" \
   -d '{"newPassword": "NewSecret123"}'
@@ -472,4 +455,22 @@ curl -i -X POST http://localhost:8080/trainings \
   "detail": "Training duration must be at least 15 minutes. Training name must not be blank.",
   "instance": "/trainings"
 }
+```
+
+### List training types
+
+`GET /trainings/training-types` with trainee credentials, or `GET /trainers/training-types` with
+trainer credentials → `200 OK`
+
+```bash
+curl -i http://localhost:8080/trainings/training-types \
+  -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN"
+```
+
+```json
+[
+  {"id": 1, "trainingType": "BODY_BUILDING"},
+  {"id": 2, "trainingType": "CROSSFIT"},
+  {"id": 3, "trainingType": "FITNESS"}
+]
 ```

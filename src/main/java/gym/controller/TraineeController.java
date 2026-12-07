@@ -10,8 +10,6 @@ import gym.dto.response.Trainee;
 import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
 import gym.dto.response.Training;
-import gym.dto.response.TrainingTypeReference;
-import gym.enums.Role;
 import gym.service.TraineeService;
 import gym.service.TrainingService;
 import gym.service.exception.ProfileNotFoundException;
@@ -63,11 +61,12 @@ public class TraineeController {
     }
 
     @DeleteMapping
+    @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(Credentials credentials, @RequestParam String username) {
         traineeService.deleteProfile(credentials, username);
     }
 
-    @PutMapping("/{id}/password")
+    @PatchMapping("/{id}/password")
     public void changePassword(
             Credentials credentials,
             @PathVariable long id,
@@ -93,10 +92,5 @@ public class TraineeController {
             Credentials credentials,
             @Valid @RequestBody TraineeTrainingsFilter filter) {
         return trainingService.getTraineeTrainings(credentials, filter);
-    }
-
-    @GetMapping("/training-types")
-    public List<TrainingTypeReference> getTrainingTypes(Credentials credentials) {
-        return trainingService.getTrainingTypes(credentials, Role.TRAINEE);
     }
 }
