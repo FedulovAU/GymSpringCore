@@ -31,13 +31,13 @@ Errors are returned as `application/problem+json`:
   "title": "Unauthorized",
   "status": 401,
   "detail": "Invalid trainee credentials.",
-  "instance": "/trainees/John_Smith"
+  "instance": "/trainees"
 }
 ```
 
 | Status | When |
 |---|---|
-| `400 Bad Request` | The body is not valid JSON or fails validation. `detail` lists all violations. |
+| `400 Bad Request` | A path or query parameter is missing or malformed, or the body is not valid JSON or fails validation. `detail` lists all violations. |
 | `401 Unauthorized` | Wrong credentials, or the credentials belong to another profile. |
 | `404 Not Found` | The trainee, trainer or training type does not exist. |
 | `409 Conflict` | The training cannot be scheduled. |
@@ -47,20 +47,20 @@ Errors are returned as `application/problem+json`:
 | Method | Path | Credentials | Description |
 |---|---|---|---|
 | `POST` | `/trainees` | none | [Register a trainee](#register-a-trainee) |
-| `GET` | `/trainees/{username}` | trainee | [Get a trainee profile](#get-a-trainee-profile) |
-| `PUT` | `/trainees` | trainee | [Update a trainee profile](#update-a-trainee-profile) |
-| `DELETE` | `/trainees/{username}` | trainee | [Delete a trainee profile](#delete-a-trainee-profile) |
-| `PUT` | `/trainees/password` | trainee | [Change a trainee password](#change-a-trainee-password) |
-| `PUT` | `/trainees/trainers` | trainee | [Update assigned trainers](#update-assigned-trainers) |
+| `GET` | `/trainees?username=` | trainee | [Get a trainee profile](#get-a-trainee-profile) |
+| `PUT` | `/trainees/{id}` | trainee | [Update a trainee profile](#update-a-trainee-profile) |
+| `DELETE` | `/trainees?username=` | trainee | [Delete a trainee profile](#delete-a-trainee-profile) |
+| `PUT` | `/trainees/{id}/password` | trainee | [Change a trainee password](#change-a-trainee-password) |
+| `PUT` | `/trainees/{id}/trainers` | trainee | [Update assigned trainers](#update-assigned-trainers) |
 | `PATCH` | `/trainees/{id}/switch-active` | trainee | [Activate or deactivate a trainee](#activate-or-deactivate-a-trainee) |
 | `POST` | `/trainees/trainings` | trainee | [Find trainee trainings](#find-trainee-trainings) |
 | `GET` | `/trainees/training-types` | trainee | [List training types](#list-training-types) |
 | `POST` | `/trainers` | none | [Register a trainer](#register-a-trainer) |
-| `GET` | `/trainers/{username}` | trainer | [Get a trainer profile](#get-a-trainer-profile) |
-| `PUT` | `/trainers` | trainer | [Update a trainer profile](#update-a-trainer-profile) |
-| `PUT` | `/trainers/password` | trainer | [Change a trainer password](#change-a-trainer-password) |
+| `GET` | `/trainers?username=` | trainer | [Get a trainer profile](#get-a-trainer-profile) |
+| `PUT` | `/trainers/{id}` | trainer | [Update a trainer profile](#update-a-trainer-profile) |
+| `PUT` | `/trainers/{id}/password` | trainer | [Change a trainer password](#change-a-trainer-password) |
 | `PATCH` | `/trainers/{id}/switch-active` | trainer | [Activate or deactivate a trainer](#activate-or-deactivate-a-trainer) |
-| `GET` | `/trainers/not-assigned/{traineeUsername}` | trainer | [Find trainers not assigned to a trainee](#find-trainers-not-assigned-to-a-trainee) |
+| `GET` | `/trainers/not-assigned?traineeUsername=` | trainer | [Find trainers not assigned to a trainee](#find-trainers-not-assigned-to-a-trainee) |
 | `POST` | `/trainers/trainings` | trainer | [Find trainer trainings](#find-trainer-trainings) |
 | `GET` | `/trainers/training-types` | trainer | [List training types](#list-training-types) |
 | `POST` | `/trainings` | trainer | [Add a training](#add-a-training) |
@@ -79,7 +79,7 @@ Creates a trainee and returns the profile with the generated credentials. The us
 |---|---|
 | `firstName`, `lastName` | Required, letters only. |
 | `dateOfBirth` | Optional. The trainee must be at least `validation.min-trainee-age` years old. |
-| `address` | Optional. |
+| `address` | Optional, not blank when present. |
 
 ```bash
 curl -i -X POST http://localhost:8080/trainees \
@@ -107,12 +107,12 @@ curl -i -X POST http://localhost:8080/trainees \
 
 ### Get a trainee profile
 
-`GET /trainees/{username}` → `200 OK`
+`GET /trainees?username={username}` → `200 OK`
 
 Returns the trainee with the assigned trainers. Any valid trainee credentials work.
 
 ```bash
-curl -i http://localhost:8080/trainees/John_Smith \
+curl -i "http://localhost:8080/trainees?username=John_Smith" \
   -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN"
 ```
 
@@ -137,59 +137,61 @@ curl -i http://localhost:8080/trainees/John_Smith \
 
 ### Update a trainee profile
 
-`PUT /trainees` → `200 OK`
+`PUT /trainees/{id}` → `200 OK`
 
-Updates the trainee with id `userId`; the credentials must belong to it. `firstName` and
+Updates the trainee with this id; the credentials must belong to it. `firstName` and
 `lastName` are required, letters only. `dateOfBirth` and `address` keep their old values when
-omitted. The username does not change. Returns the updated profile, as in
+omitted. `address` must not be blank when present. The username does not change. Returns the updated profile, as in
 [Get a trainee profile](#get-a-trainee-profile).
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainees \
+curl -i -X PUT http://localhost:8080/trainees/1 \
   -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN" \
   -H "Content-Type: application/json" \
-  -d '{"userId": 1, "firstName": "John", "lastName": "Smith", "address": "14 Oak St"}'
+  -d '{"firstName": "John", "lastName": "Smith", "address": "14 Oak St"}'
 ```
 
 ### Delete a trainee profile
 
-`DELETE /trainees/{username}` → `200 OK`, empty body
+`DELETE /trainees?username={username}` → `200 OK`, empty body
 
 Deletes the trainee, its trainings and trainer assignments. The credentials must belong to that
 trainee.
 
 ```bash
-curl -i -X DELETE http://localhost:8080/trainees/Kate_Green \
+curl -i -X DELETE "http://localhost:8080/trainees?username=Kate_Green" \
   -H "X-Username: Kate_Green" -H "X-Password: 0AoHAs1VFO"
 ```
 
 ### Change a trainee password
 
-`PUT /trainees/password` → `200 OK`, empty body
+`PUT /trainees/{id}/password` → `200 OK`, empty body
 
-Sets a new password for the trainee with id `userId`; the credentials must belong to it.
-`newPassword` must be at least `validation.password-min-length` characters long.
+Sets a new password for the trainee with this id; the credentials must belong to it.
+`newPassword` must be at least `validation.password-min-length` characters long
+and must differ from the old password.
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainees/password \
+curl -i -X PUT http://localhost:8080/trainees/1/password \
   -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN" \
   -H "Content-Type: application/json" \
-  -d '{"userId": 1, "newPassword": "NewSecret123"}'
+  -d '{"newPassword": "NewSecret123"}'
 ```
 
 ### Update assigned trainers
 
-`PUT /trainees/trainers` → `200 OK`
+`PUT /trainees/{id}/trainers` → `200 OK`
 
-Replaces the trainers assigned to the trainee with id `traineeId` with `trainerIds`; the
-credentials must belong to the trainee. An empty list removes all trainers. Returns `404` if a
+Replaces the trainers assigned to the trainee with this id with `trainerIds`; the
+credentials must belong to the trainee. An empty list removes all trainers. Each trainer id must be
+not null and positive. Returns `404` if a
 trainer id does not exist. Returns the new list of trainers.
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainees/trainers \
+curl -i -X PUT http://localhost:8080/trainees/4/trainers \
   -H "X-Username: Kate_Green" -H "X-Password: 0AoHAs1VFO" \
   -H "Content-Type: application/json" \
-  -d '{"traineeId": 4, "trainerIds": [1, 3]}'
+  -d '{"trainerIds": [1, 3]}'
 ```
 
 ```json
@@ -303,12 +305,12 @@ curl -i -X POST http://localhost:8080/trainers \
 
 ### Get a trainer profile
 
-`GET /trainers/{username}` → `200 OK`
+`GET /trainers?username={username}` → `200 OK`
 
 Returns the trainer with the trainees assigned to it. Any valid trainer credentials work.
 
 ```bash
-curl -i http://localhost:8080/trainers/Sara_Connor \
+curl -i "http://localhost:8080/trainers?username=Sara_Connor" \
   -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5nOSLQ"
 ```
 
@@ -330,32 +332,32 @@ curl -i http://localhost:8080/trainers/Sara_Connor \
 
 ### Update a trainer profile
 
-`PUT /trainers` → `200 OK`
+`PUT /trainers/{id}` → `200 OK`
 
-Updates the trainer with id `userId`; the credentials must belong to it. `firstName` and
+Updates the trainer with this id; the credentials must belong to it. `firstName` and
 `lastName` are required, letters only. `specialization` keeps its old value when omitted.
 The username does not change. Returns the updated profile, as in
 [Get a trainer profile](#get-a-trainer-profile).
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainers \
+curl -i -X PUT http://localhost:8080/trainers/3 \
   -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5nOSLQ" \
   -H "Content-Type: application/json" \
-  -d '{"userId": 3, "firstName": "Sarah", "lastName": "Connor", "specialization": "CROSSFIT"}'
+  -d '{"firstName": "Sarah", "lastName": "Connor", "specialization": "CROSSFIT"}'
 ```
 
 ### Change a trainer password
 
-`PUT /trainers/password` → `200 OK`, empty body
+`PUT /trainers/{id}/password` → `200 OK`, empty body
 
 Same as [Change a trainee password](#change-a-trainee-password), with trainer credentials and
-the trainer id in `userId`.
+the trainer id in the path.
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainers/password \
+curl -i -X PUT http://localhost:8080/trainers/1/password \
   -H "X-Username: Anna_Lee" -H "X-Password: afJVUpZxuZ" \
   -H "Content-Type: application/json" \
-  -d '{"userId": 1, "newPassword": "NewSecret123"}'
+  -d '{"newPassword": "NewSecret123"}'
 ```
 
 ### Activate or deactivate a trainer
@@ -372,13 +374,13 @@ curl -i -X PATCH http://localhost:8080/trainers/4/switch-active \
 
 ### Find trainers not assigned to a trainee
 
-`GET /trainers/not-assigned/{traineeUsername}` → `200 OK`
+`GET /trainers/not-assigned?traineeUsername={username}` → `200 OK`
 
 Returns the active trainers that are not assigned to the trainee. Returns `404` if the trainee
 does not exist.
 
 ```bash
-curl -i http://localhost:8080/trainers/not-assigned/Kate_Green \
+curl -i "http://localhost:8080/trainers/not-assigned?traineeUsername=Kate_Green" \
   -H "X-Username: Anna_Lee" -H "X-Password: afJVUpZxuZ"
 ```
 

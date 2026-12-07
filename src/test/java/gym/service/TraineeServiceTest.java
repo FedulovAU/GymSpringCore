@@ -196,8 +196,8 @@ class TraineeServiceTest {
     void changePassword_ownTrainee_updatesPasswordByUserId() {
         when(traineeRepository.findById(ID)).thenReturn(Optional.of(trainee()));
 
-        var request = new ChangePassword(ID, "newPassword1");
-        service.changePassword(CREDENTIALS, request);
+        var request = new ChangePassword("newPassword1");
+        service.changePassword(CREDENTIALS, ID, request);
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
@@ -210,8 +210,8 @@ class TraineeServiceTest {
     void changePassword_idOfOtherTrainee_throwsAndUpdatesNothing() {
         when(traineeRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainee()));
 
-        var request = new ChangePassword(OTHER_ID, "newPassword1");
-        assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, request));
+        var request = new ChangePassword("newPassword1");
+        assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, OTHER_ID, request));
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(OTHER_ID);
@@ -222,8 +222,8 @@ class TraineeServiceTest {
     void changePassword_missingTrainee_throwsProfileNotFound() {
         when(traineeRepository.findById(ID)).thenReturn(Optional.empty());
 
-        var request = new ChangePassword(ID, "newPassword1");
-        assertThrows(ProfileNotFoundException.class, () -> service.changePassword(CREDENTIALS, request));
+        var request = new ChangePassword("newPassword1");
+        assertThrows(ProfileNotFoundException.class, () -> service.changePassword(CREDENTIALS, ID, request));
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
@@ -234,8 +234,8 @@ class TraineeServiceTest {
     void changePassword_invalidCredentials_throwsBeforeUpdating() {
         reject(CREDENTIALS, Role.TRAINEE);
 
-        var request = new ChangePassword(ID, "newPassword1");
-        assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, request));
+        var request = new ChangePassword("newPassword1");
+        assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, ID, request));
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verifyNoInteractions(traineeRepository);
@@ -249,8 +249,8 @@ class TraineeServiceTest {
         when(traineeRepository.save(any())).then(returnsFirstArg());
         LocalDate newBirthDate = LocalDate.of(1991, 1, 1);
 
-        var request = new UpdateTrainee(ID, "John", "Brown", newBirthDate, null);
-        Trainee result = service.updateTrainee(CREDENTIALS, request);
+        var request = new UpdateTrainee("John", "Brown", newBirthDate, null);
+        Trainee result = service.updateTrainee(CREDENTIALS, ID, request);
 
         var expectedTrainee = new Trainee(ID, USERNAME, "John", "Brown", newBirthDate, "1 Main St", List.of());
         assertEquals(expectedTrainee, result);
@@ -278,8 +278,8 @@ class TraineeServiceTest {
         List<TrainerEntity> foundTrainers = List.of(keptTrainer, addedTrainer);
         when(trainerRepository.findAllByIds(trainerIds)).thenReturn(foundTrainers);
 
-        var request = new UpdateAssignedTrainers(ID, trainerIds);
-        service.updateAssignedTrainers(CREDENTIALS, request);
+        var request = new UpdateAssignedTrainers(trainerIds);
+        service.updateAssignedTrainers(CREDENTIALS, ID, request);
 
         assertEquals(Set.of(keptTrainer, addedTrainer), trainee.getTrainers());
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
@@ -295,9 +295,9 @@ class TraineeServiceTest {
         when(traineeRepository.findById(ID)).thenReturn(Optional.of(trainee));
         when(trainerRepository.findAllByIds(trainerIds)).thenReturn(List.of(knownTrainer));
 
-        var request = new UpdateAssignedTrainers(ID, trainerIds);
+        var request = new UpdateAssignedTrainers(trainerIds);
         assertThrows(ProfileNotFoundException.class,
-                () -> service.updateAssignedTrainers(CREDENTIALS, request));
+                () -> service.updateAssignedTrainers(CREDENTIALS, ID, request));
 
         assertTrue(trainee.getTrainers().isEmpty());
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
@@ -310,8 +310,8 @@ class TraineeServiceTest {
         TraineeEntity otherTrainee = otherTrainee();
         when(traineeRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainee));
 
-        var request = new UpdateTrainee(OTHER_ID, "Jack", "Smith", null, null);
-        assertThrows(AuthenticationException.class, () -> service.updateTrainee(CREDENTIALS, request));
+        var request = new UpdateTrainee("Jack", "Smith", null, null);
+        assertThrows(AuthenticationException.class, () -> service.updateTrainee(CREDENTIALS, OTHER_ID, request));
 
         assertEquals("John", otherTrainee.getUser().getFirstName());
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
@@ -323,8 +323,8 @@ class TraineeServiceTest {
     void updateTrainee_missingTrainee_throwsProfileNotFound() {
         when(traineeRepository.findById(ID)).thenReturn(Optional.empty());
 
-        var request = new UpdateTrainee(ID, "Jack", "Smith", null, null);
-        assertThrows(ProfileNotFoundException.class, () -> service.updateTrainee(CREDENTIALS, request));
+        var request = new UpdateTrainee("Jack", "Smith", null, null);
+        assertThrows(ProfileNotFoundException.class, () -> service.updateTrainee(CREDENTIALS, ID, request));
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
     }
@@ -333,8 +333,8 @@ class TraineeServiceTest {
     void updateTrainee_invalidCredentials_throwsBeforeLookup() {
         reject(CREDENTIALS, Role.TRAINEE);
 
-        var request = new UpdateTrainee(ID, "Jack", "Smith", null, null);
-        assertThrows(AuthenticationException.class, () -> service.updateTrainee(CREDENTIALS, request));
+        var request = new UpdateTrainee("Jack", "Smith", null, null);
+        assertThrows(AuthenticationException.class, () -> service.updateTrainee(CREDENTIALS, ID, request));
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verifyNoInteractions(traineeRepository);

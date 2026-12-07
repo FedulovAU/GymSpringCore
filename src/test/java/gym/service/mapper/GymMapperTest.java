@@ -215,7 +215,7 @@ class GymMapperTest {
     void toUpdatedTrainee_missingDateOfBirth_keepsCurrentOneInNewInstance() {
         var trainee = johnTrainee();
 
-        var request = new UpdateTrainee(1L, "John", "Brown", null, "2 New Rd");
+        var request = new UpdateTrainee("John", "Brown", null, "2 New Rd");
         TraineeEntity result = mapper.toUpdatedTrainee(trainee, request);
 
         var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Brown", BIRTH_DATE, "2 New Rd", List.of());
@@ -231,7 +231,7 @@ class GymMapperTest {
     void toUpdatedUser_copiesUserWithNewPasswordAndLeavesOriginalUntouched() {
         var user = johnUser();
         user.setId(10L);
-        var request = new ChangePassword(1L, "newPassword1");
+        var request = new ChangePassword("newPassword1");
 
         UserEntity result = mapper.toUpdatedUser(user, request);
 
@@ -255,7 +255,7 @@ class GymMapperTest {
         trainer.setSpecialization(trainingType(TrainingType.FITNESS));
 
         var specialization = Optional.of(trainingType(TrainingType.CROSSFIT));
-        var request = new UpdateTrainer(1L, "Hanna", "Lee", TrainingType.CROSSFIT);
+        var request = new UpdateTrainer("Hanna", "Lee", TrainingType.CROSSFIT);
         TrainerEntity result = mapper.toUpdatedTrainer(trainer, request, specialization);
 
         var expectedTrainer = new Trainer(1L, "Anna_Lee", "Hanna", "Lee", TrainingType.CROSSFIT, List.of());
@@ -276,7 +276,7 @@ class GymMapperTest {
         trainer.setUser(annaUser());
         trainer.setSpecialization(currentSpecialization);
 
-        var request = new UpdateTrainer(1L, "Anna", "Brown", null);
+        var request = new UpdateTrainer("Anna", "Brown", null);
         TrainerEntity result = mapper.toUpdatedTrainer(trainer, request, Optional.empty());
 
         assertThat(result.getSpecialization()).isSameAs(currentSpecialization);

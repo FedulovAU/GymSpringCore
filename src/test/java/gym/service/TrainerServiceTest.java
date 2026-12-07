@@ -207,8 +207,8 @@ class TrainerServiceTest {
     void changePassword_ownTrainer_updatesPasswordByUserId() {
         when(trainerRepository.findById(ID)).thenReturn(Optional.of(trainer()));
 
-        var request = new ChangePassword(ID, "newPassword1");
-        service.changePassword(CREDENTIALS, request);
+        var request = new ChangePassword("newPassword1");
+        service.changePassword(CREDENTIALS, ID, request);
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(ID);
@@ -221,8 +221,8 @@ class TrainerServiceTest {
     void changePassword_idOfOtherTrainer_throwsAndUpdatesNothing() {
         when(trainerRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainer()));
 
-        var request = new ChangePassword(OTHER_ID, "newPassword1");
-        assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, request));
+        var request = new ChangePassword("newPassword1");
+        assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, OTHER_ID, request));
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(OTHER_ID);
@@ -233,8 +233,8 @@ class TrainerServiceTest {
     void changePassword_missingTrainer_throwsProfileNotFound() {
         when(trainerRepository.findById(ID)).thenReturn(Optional.empty());
 
-        var request = new ChangePassword(ID, "newPassword1");
-        assertThrows(ProfileNotFoundException.class, () -> service.changePassword(CREDENTIALS, request));
+        var request = new ChangePassword("newPassword1");
+        assertThrows(ProfileNotFoundException.class, () -> service.changePassword(CREDENTIALS, ID, request));
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(ID);
@@ -245,8 +245,8 @@ class TrainerServiceTest {
     void changePassword_invalidCredentials_throwsBeforeUpdating() {
         reject(CREDENTIALS, Role.TRAINER);
 
-        var request = new ChangePassword(ID, "newPassword1");
-        assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, request));
+        var request = new ChangePassword("newPassword1");
+        assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, ID, request));
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verifyNoInteractions(trainerRepository);
@@ -263,8 +263,8 @@ class TrainerServiceTest {
         when(crossfit.getTrainingType()).thenReturn(TrainingType.CROSSFIT);
         when(trainingTypeRepository.findByType(TrainingType.CROSSFIT)).thenReturn(Optional.of(crossfit));
 
-        var request = new UpdateTrainer(ID, "Hanna", "Lee", TrainingType.CROSSFIT);
-        Trainer result = service.updateTrainer(CREDENTIALS, request);
+        var request = new UpdateTrainer("Hanna", "Lee", TrainingType.CROSSFIT);
+        Trainer result = service.updateTrainer(CREDENTIALS, ID, request);
 
         var expectedTrainer = new Trainer(ID, USERNAME, "Hanna", "Lee", TrainingType.CROSSFIT, List.of());
         assertEquals(expectedTrainer, result);
@@ -287,8 +287,8 @@ class TrainerServiceTest {
         when(trainerRepository.findById(ID)).thenReturn(Optional.of(trainer));
         when(trainerRepository.save(any())).then(returnsFirstArg());
 
-        var request = new UpdateTrainer(ID, "Anna", "Brown", null);
-        Trainer result = service.updateTrainer(CREDENTIALS, request);
+        var request = new UpdateTrainer("Anna", "Brown", null);
+        Trainer result = service.updateTrainer(CREDENTIALS, ID, request);
 
         var expectedTrainer = new Trainer(ID, USERNAME, "Anna", "Brown", TrainingType.FITNESS, List.of());
         assertEquals(expectedTrainer, result);
@@ -304,8 +304,8 @@ class TrainerServiceTest {
         TrainerEntity otherTrainer = otherTrainer();
         when(trainerRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainer));
 
-        var request = new UpdateTrainer(OTHER_ID, "Hanna", "Lee", null);
-        assertThrows(AuthenticationException.class, () -> service.updateTrainer(CREDENTIALS, request));
+        var request = new UpdateTrainer("Hanna", "Lee", null);
+        assertThrows(AuthenticationException.class, () -> service.updateTrainer(CREDENTIALS, OTHER_ID, request));
 
         assertEquals("Anna", otherTrainer.getUser().getFirstName());
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
@@ -318,8 +318,8 @@ class TrainerServiceTest {
     void updateTrainer_missingTrainer_throwsProfileNotFound() {
         when(trainerRepository.findById(ID)).thenReturn(Optional.empty());
 
-        var request = new UpdateTrainer(ID, "Hanna", "Lee", null);
-        assertThrows(ProfileNotFoundException.class, () -> service.updateTrainer(CREDENTIALS, request));
+        var request = new UpdateTrainer("Hanna", "Lee", null);
+        assertThrows(ProfileNotFoundException.class, () -> service.updateTrainer(CREDENTIALS, ID, request));
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(ID);
     }
@@ -328,8 +328,8 @@ class TrainerServiceTest {
     void updateTrainer_invalidCredentials_throwsBeforeTouchingDatabase() {
         reject(CREDENTIALS, Role.TRAINER);
 
-        var request = new UpdateTrainer(ID, "Hanna", "Lee", null);
-        assertThrows(AuthenticationException.class, () -> service.updateTrainer(CREDENTIALS, request));
+        var request = new UpdateTrainer("Hanna", "Lee", null);
+        assertThrows(AuthenticationException.class, () -> service.updateTrainer(CREDENTIALS, ID, request));
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verifyNoInteractions(trainerRepository);

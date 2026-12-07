@@ -3,6 +3,7 @@ package gym.repository;
 import gym.data.UserEntity;
 import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
@@ -17,6 +18,14 @@ public class UserRepository {
 
     public UserEntity update(UserEntity user) {
         return sessionFactory.getCurrentSession().merge(user);
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<UserEntity> findByUsername(String username) {
+        return sessionFactory.getCurrentSession()
+                .createSelectionQuery("select u from UserEntity u where u.username = :username", UserEntity.class)
+                .setParameter("username", username)
+                .uniqueResultOptional();
     }
 
     public Optional<Integer> findMaxUsernameSuffix(String baseUsername) {

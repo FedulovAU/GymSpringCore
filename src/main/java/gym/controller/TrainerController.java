@@ -22,6 +22,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -44,20 +45,26 @@ public class TrainerController {
         return trainerService.createTrainer(request);
     }
 
-    @GetMapping("/{username}")
-    public Trainer getProfile(Credentials credentials, @PathVariable String username) {
+    @GetMapping
+    public Trainer getProfile(Credentials credentials, @RequestParam String username) {
         return trainerService.findByUsername(credentials, username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
     }
 
-    @PutMapping
-    public Trainer update(Credentials credentials, @Valid @RequestBody UpdateTrainer request) {
-        return trainerService.updateTrainer(credentials, request);
+    @PutMapping("/{id}")
+    public Trainer update(
+            Credentials credentials,
+            @PathVariable long id,
+            @Valid @RequestBody UpdateTrainer request) {
+        return trainerService.updateTrainer(credentials, id, request);
     }
 
-    @PutMapping("/password")
-    public void changePassword(Credentials credentials, @Valid @RequestBody ChangePassword request) {
-        trainerService.changePassword(credentials, request);
+    @PutMapping("/{id}/password")
+    public void changePassword(
+            Credentials credentials,
+            @PathVariable long id,
+            @Valid @RequestBody ChangePassword request) {
+        trainerService.changePassword(credentials, id, request);
     }
 
     @PatchMapping("/{id}/switch-active")
@@ -65,8 +72,8 @@ public class TrainerController {
         trainerService.switchActive(credentials, id);
     }
 
-    @GetMapping("/not-assigned/{traineeUsername}")
-    public List<Trainer> getNotAssignedToTrainee(Credentials credentials, @PathVariable String traineeUsername) {
+    @GetMapping("/not-assigned")
+    public List<Trainer> getNotAssignedToTrainee(Credentials credentials, @RequestParam String traineeUsername) {
         return trainerService.getTrainersNotAssignedToTrainee(credentials, traineeUsername);
     }
 

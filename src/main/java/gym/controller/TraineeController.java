@@ -25,6 +25,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -47,32 +48,39 @@ public class TraineeController {
         return traineeService.createTrainee(request);
     }
 
-    @GetMapping("/{username}")
-    public Trainee getProfile(Credentials credentials, @PathVariable String username) {
+    @GetMapping
+    public Trainee getProfile(Credentials credentials, @RequestParam String username) {
         return traineeService.findByUsername(credentials, username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
     }
 
-    @PutMapping
-    public Trainee update(Credentials credentials, @Valid @RequestBody UpdateTrainee request) {
-        return traineeService.updateTrainee(credentials, request);
+    @PutMapping("/{id}")
+    public Trainee update(
+            Credentials credentials,
+            @PathVariable long id,
+            @Valid @RequestBody UpdateTrainee request) {
+        return traineeService.updateTrainee(credentials, id, request);
     }
 
-    @DeleteMapping("/{username}")
-    public void delete(Credentials credentials, @PathVariable String username) {
+    @DeleteMapping
+    public void delete(Credentials credentials, @RequestParam String username) {
         traineeService.deleteProfile(credentials, username);
     }
 
-    @PutMapping("/password")
-    public void changePassword(Credentials credentials, @Valid @RequestBody ChangePassword request) {
-        traineeService.changePassword(credentials, request);
+    @PutMapping("/{id}/password")
+    public void changePassword(
+            Credentials credentials,
+            @PathVariable long id,
+            @Valid @RequestBody ChangePassword request) {
+        traineeService.changePassword(credentials, id, request);
     }
 
-    @PutMapping("/trainers")
+    @PutMapping("/{id}/trainers")
     public List<Trainer> updateAssignedTrainers(
             Credentials credentials,
+            @PathVariable long id,
             @Valid @RequestBody UpdateAssignedTrainers request) {
-        return traineeService.updateAssignedTrainers(credentials, request);
+        return traineeService.updateAssignedTrainers(credentials, id, request);
     }
 
     @PatchMapping("/{id}/switch-active")

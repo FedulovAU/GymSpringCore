@@ -80,20 +80,20 @@ public class TrainerService {
     }
 
     @Transactional
-    public void changePassword(Credentials credentials, ChangePassword request) {
+    public void changePassword(Credentials credentials, Long id, ChangePassword request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
-        TrainerEntity trainer = getOwnedTrainer(credentials, request.userId());
+        TrainerEntity trainer = getOwnedTrainer(credentials, id);
         var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), request);
         userRepository.update(updatedUser);
         log.info("changePassword completed, trainerId={}.", trainer.getId());
     }
 
     @Transactional
-    public Trainer updateTrainer(Credentials credentials, UpdateTrainer request) {
+    public Trainer updateTrainer(Credentials credentials, Long id, UpdateTrainer request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
-        TrainerEntity trainer = getOwnedTrainer(credentials, request.userId());
+        TrainerEntity trainer = getOwnedTrainer(credentials, id);
         Optional<TrainingTypeEntity> specialization = request.specialization() == null
                 ? Optional.empty()
                 : trainingTypeRepository.findByType(request.specialization());

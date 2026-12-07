@@ -74,20 +74,20 @@ public class TraineeService {
     }
 
     @Transactional
-    public void changePassword(Credentials credentials, ChangePassword request) {
+    public void changePassword(Credentials credentials, Long id, ChangePassword request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
-        TraineeEntity trainee = getOwnedTrainee(credentials, request.userId());
+        TraineeEntity trainee = getOwnedTrainee(credentials, id);
         var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), request);
         userRepository.update(updatedUser);
         log.info("changePassword completed, traineeId={}.", trainee.getId());
     }
 
     @Transactional
-    public Trainee updateTrainee(Credentials credentials, UpdateTrainee request) {
+    public Trainee updateTrainee(Credentials credentials, Long id, UpdateTrainee request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
-        TraineeEntity trainee = getOwnedTrainee(credentials, request.userId());
+        TraineeEntity trainee = getOwnedTrainee(credentials, id);
         var updatedTrainee = gymMapper.toUpdatedTrainee(trainee, request);
         updatedTrainee = traineeRepository.save(updatedTrainee);
 
@@ -96,10 +96,10 @@ public class TraineeService {
     }
 
     @Transactional
-    public List<Trainer> updateAssignedTrainers(Credentials credentials, UpdateAssignedTrainers request) {
+    public List<Trainer> updateAssignedTrainers(Credentials credentials, Long id, UpdateAssignedTrainers request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
-        TraineeEntity trainee = getOwnedTrainee(credentials, request.traineeId());
+        TraineeEntity trainee = getOwnedTrainee(credentials, id);
         List<TrainerEntity> trainers = trainerRepository.findAllByIds(request.trainerIds());
         if (trainers.size() != request.trainerIds().size()) {
             throw new ProfileNotFoundException("Trainer not found.");
