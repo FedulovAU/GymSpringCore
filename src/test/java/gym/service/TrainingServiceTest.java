@@ -14,6 +14,8 @@ import gym.dto.response.Trainee;
 import gym.dto.response.Trainer;
 import gym.dto.response.Training;
 import gym.dto.response.TrainingTypeReference;
+import gym.dto.response.TrainingTypes;
+import gym.dto.response.Trainings;
 import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
@@ -313,13 +315,13 @@ class TrainingServiceTest {
         var filter = new TrainerTrainingsFilter(TRAINER, null, null, "John");
         when(trainingRepository.findTrainerTrainings(filter)).thenReturn(List.of(training));
 
-        List<Training> result = service.getTrainerTrainings(TRAINER_CREDENTIALS, filter);
+        Trainings result = service.getTrainerTrainings(TRAINER_CREDENTIALS, filter);
 
         var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null, null);
         var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT, null);
         var expectedTraining = new Training(
                 TRAINING_ID, expectedTrainee, expectedTrainer, "Morning", TrainingType.CROSSFIT, START, ONE_HOUR);
-        assertEquals(List.of(expectedTraining), result);
+        assertEquals(new Trainings(List.of(expectedTraining)), result);
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(trainingRepository).findTrainerTrainings(filter);
         verify(trainer.getSpecialization()).getTrainingType();
@@ -367,9 +369,10 @@ class TrainingServiceTest {
         fitness.setTrainingType(TrainingType.FITNESS);
         when(trainingTypeRepository.findAll()).thenReturn(List.of(fitness));
 
-        List<TrainingTypeReference> result = service.getTrainingTypes(TRAINEE_CREDENTIALS, Role.TRAINEE);
+        TrainingTypes result = service.getTrainingTypes(TRAINEE_CREDENTIALS, Role.TRAINEE);
 
-        assertEquals(List.of(new TrainingTypeReference(3L, TrainingType.FITNESS)), result);
+        var expectedReference = new TrainingTypeReference(3L, TrainingType.FITNESS);
+        assertEquals(new TrainingTypes(List.of(expectedReference)), result);
         verify(authenticationService).requireValidCredentials(TRAINEE_CREDENTIALS, Role.TRAINEE);
         verify(trainingTypeRepository).findAll();
     }

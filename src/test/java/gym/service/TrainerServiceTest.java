@@ -12,6 +12,7 @@ import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainee;
 import gym.dto.response.Trainer;
 import gym.dto.response.TrainerRegistration;
+import gym.dto.response.Trainers;
 import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
@@ -212,7 +213,7 @@ class TrainerServiceTest {
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(ID);
-        verify(userRepository).update(argThat(u -> u.getId().equals(USER_ID)
+        verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
                 && u.getPassword().equals("newPassword1")));
     }
@@ -347,7 +348,7 @@ class TrainerServiceTest {
         assertTrue(trainer.getUser().isActive());
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(ID);
-        verify(userRepository).update(argThat(u -> u.getId().equals(USER_ID)
+        verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
                 && !u.isActive()));
     }
@@ -385,10 +386,10 @@ class TrainerServiceTest {
         when(traineeRepository.findByUsername(TRAINEE_USERNAME)).thenReturn(Optional.of(trainee));
         when(traineeRepository.findTrainersNotAssigned(TRAINEE_USERNAME)).thenReturn(List.of(trainer));
 
-        List<Trainer> result = service.getTrainersNotAssignedToTrainee(CREDENTIALS, TRAINEE_USERNAME);
+        Trainers result = service.getTrainersNotAssignedToTrainee(CREDENTIALS, TRAINEE_USERNAME);
 
         var expectedTrainer = new Trainer(ID, USERNAME, "Anna", "Lee", TrainingType.FITNESS, null);
-        assertEquals(List.of(expectedTrainer), result);
+        assertEquals(new Trainers(List.of(expectedTrainer)), result);
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(traineeRepository).findByUsername(TRAINEE_USERNAME);
         verify(traineeRepository).findTrainersNotAssigned(TRAINEE_USERNAME);

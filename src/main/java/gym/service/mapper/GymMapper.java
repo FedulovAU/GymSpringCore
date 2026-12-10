@@ -16,11 +16,15 @@ import gym.dto.response.Trainee;
 import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
 import gym.dto.response.TrainerRegistration;
+import gym.dto.response.Trainers;
 import gym.dto.response.Training;
 import gym.dto.response.TrainingTypeReference;
+import gym.dto.response.TrainingTypes;
+import gym.dto.response.Trainings;
 import gym.service.helper.UsernameGenerator;
 import org.springframework.stereotype.Component;
 
+import java.util.List;
 import java.util.Optional;
 
 @Component
@@ -35,6 +39,27 @@ public class GymMapper {
 
     public TrainingTypeReference toTrainingTypeReference(TrainingTypeEntity trainingType) {
         return new TrainingTypeReference(trainingType.getId(), trainingType.getTrainingType());
+    }
+
+    public TrainingTypes toTrainingTypes(List<TrainingTypeEntity> trainingTypes) {
+        var references = trainingTypes.stream()
+                .map(this::toTrainingTypeReference)
+                .toList();
+        return new TrainingTypes(references);
+    }
+
+    public Trainers toTrainers(List<TrainerEntity> trainers) {
+        var mappedTrainers = trainers.stream()
+                .map(this::toTrainerWithoutTrainees)
+                .toList();
+        return new Trainers(mappedTrainers);
+    }
+
+    public Trainings toTrainings(List<TrainingEntity> trainings) {
+        var mappedTrainings = trainings.stream()
+                .map(this::toTraining)
+                .toList();
+        return new Trainings(mappedTrainings);
     }
 
     public Trainee toTrainee(TraineeEntity trainee) {

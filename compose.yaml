@@ -15,3 +15,25 @@ services:
       interval: 2s
       timeout: 5s
       retries: 15
+
+  tomcat:
+    build:
+      context: .
+      dockerfile: docker/tomcat/Dockerfile
+    container_name: gym-tomcat
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_NAME: ${DB_NAME}
+      DB_USER: ${DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JPDA_ADDRESS: "*:5005"
+    command: ["catalina.sh", "jpda", "run"]
+    ports:
+      - "${SERVER_PORT}:8080"
+      - "${DEBUG_PORT}:5005"
+    volumes:
+      - ./logs:/usr/local/tomcat/logs

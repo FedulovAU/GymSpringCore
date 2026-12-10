@@ -8,6 +8,7 @@ import gym.dto.request.Credentials;
 import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainer;
 import gym.dto.response.TrainerRegistration;
+import gym.dto.response.Trainers;
 import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
@@ -22,7 +23,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
 import java.util.Optional;
 
 @Slf4j
@@ -85,7 +85,7 @@ public class TrainerService {
 
         TrainerEntity trainer = getOwnedTrainer(credentials, id);
         var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), request);
-        userRepository.update(updatedUser);
+        userRepository.save(updatedUser);
         log.info("changePassword completed, trainerId={}.", trainer.getId());
     }
 
@@ -112,22 +112,21 @@ public class TrainerService {
         TrainerEntity trainer = getOwnedTrainer(credentials, id);
         boolean isActive = !trainer.getUser().isActive();
         var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), isActive);
-        userRepository.update(updatedUser);
+        userRepository.save(updatedUser);
         log.info("switchActive completed, trainerId={}, isActive={}.", trainer.getId(), isActive);
         return isActive;
     }
 
     @Transactional(readOnly = true)
-    public List<Trainer> getTrainersNotAssignedToTrainee(Credentials credentials, String traineeUsername) {
+    public Trainers getTrainersNotAssignedToTrainee(Credentials credentials, String traineeUsername) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
         if (traineeRepository.findByUsername(traineeUsername).isEmpty()) {
             throw new ProfileNotFoundException("Trainee not found.");
         }
 
-        return traineeRepository.findTrainersNotAssigned(traineeUsername).stream()
-                .map(gymMapper::toTrainerWithoutTrainees)
-                .toList();
+        var trainers = traineeRepository.findTrainersNotAssigned(traineeUsername);
+        return gymMapper.toTrainers(trainers);
     }
 
     private TrainerEntity getOwnedTrainer(Credentials credentials, Long id) {

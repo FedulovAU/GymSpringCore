@@ -21,7 +21,7 @@ public class TrainerRepository {
 
     public TrainerEntity save(TrainerEntity trainer) {
         Session session = sessionFactory.getCurrentSession();
-        if (trainer.getId() == null) {
+        if (trainer.getId() == null && !session.contains(trainer)) {
             session.persist(trainer);
             return trainer;
         }

@@ -52,7 +52,7 @@ Errors are returned as `application/problem+json`:
 | `PUT` | `/trainees/{id}` | trainee | [Update a trainee profile](#update-a-trainee-profile) |
 | `DELETE` | `/trainees?username=` | trainee | [Delete a trainee profile](#delete-a-trainee-profile) |
 | `PATCH` | `/trainees/{id}/password` | trainee | [Change a trainee password](#change-a-trainee-password) |
-| `PUT` | `/trainees/{id}/trainers` | trainee | [Update assigned trainers](#update-assigned-trainers) |
+| `PATCH` | `/trainees/{id}/trainers` | trainee | [Update assigned trainers](#update-assigned-trainers) |
 | `PATCH` | `/trainees/{id}/switch-active` | trainee | [Activate or deactivate a trainee](#activate-or-deactivate-a-trainee) |
 | `POST` | `/trainees/trainings` | trainee | [Find trainee trainings](#find-trainee-trainings) |
 | `POST` | `/trainers` | none | [Register a trainer](#register-a-trainer) |
@@ -181,7 +181,7 @@ curl -i -X PATCH http://localhost:8080/trainees/1/password \
 
 ### Update assigned trainers
 
-`PUT /trainees/{id}/trainers` → `200 OK`
+`PATCH /trainees/{id}/trainers` → `200 OK`
 
 Replaces the trainers assigned to the trainee with this id with `trainerIds`; the
 credentials must belong to the trainee. An empty list removes all trainers. Each trainer id must be
@@ -189,7 +189,7 @@ not null and positive. Returns `404` if a
 trainer id does not exist. Returns the new list of trainers.
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainees/4/trainers \
+curl -i -X PATCH http://localhost:8080/trainees/4/trainers \
   -H "X-Username: Kate_Green" -H "X-Password: 0AoHAs1VFO" \
   -H "Content-Type: application/json" \
   -d '{"trainerIds": [1, 3]}'

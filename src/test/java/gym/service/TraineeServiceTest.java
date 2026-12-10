@@ -201,7 +201,7 @@ class TraineeServiceTest {
 
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
-        verify(userRepository).update(argThat(u -> u.getId().equals(USER_ID)
+        verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
                 && u.getPassword().equals("newPassword1")));
     }
@@ -279,9 +279,13 @@ class TraineeServiceTest {
         when(trainerRepository.findAllByIds(trainerIds)).thenReturn(foundTrainers);
 
         var request = new UpdateAssignedTrainers(trainerIds);
-        service.updateAssignedTrainers(CREDENTIALS, ID, request);
+        Trainee result = service.updateAssignedTrainers(CREDENTIALS, ID, request);
 
         assertEquals(Set.of(keptTrainer, addedTrainer), trainee.getTrainers());
+        var expectedKept = new Trainer(1L, "Anna_Lee", "John", "Smith", TrainingType.FITNESS, null);
+        var expectedAdded = new Trainer(3L, "Leo_Stone", "John", "Smith", TrainingType.FITNESS, null);
+        assertEquals(ID, result.id());
+        assertEquals(Set.of(expectedKept, expectedAdded), Set.copyOf(result.trainers()));
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
         verify(trainerRepository).findAllByIds(trainerIds);
@@ -351,7 +355,7 @@ class TraineeServiceTest {
         assertTrue(trainee.getUser().isActive());
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINEE);
         verify(traineeRepository).findById(ID);
-        verify(userRepository).update(argThat(u -> u.getId().equals(USER_ID)
+        verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
                 && !u.isActive()));
     }

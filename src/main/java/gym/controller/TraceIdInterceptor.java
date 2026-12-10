@@ -11,6 +11,7 @@ import java.util.UUID;
 public class TraceIdInterceptor implements HandlerInterceptor {
     public static final String TRACE_ID_HEADER = "X-Request-Id";
     public static final String TRACE_ID_MDC_KEY = "traceId";
+    public static final String TRACE_ID_ATTRIBUTE = TraceIdInterceptor.class.getName() + ".traceId";
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) {
@@ -18,7 +19,7 @@ public class TraceIdInterceptor implements HandlerInterceptor {
                 .filter(header -> !header.isBlank())
                 .orElseGet(() -> UUID.randomUUID().toString());
         MDC.put(TRACE_ID_MDC_KEY, traceId);
-        response.setHeader(TRACE_ID_HEADER, traceId);
+        request.setAttribute(TRACE_ID_ATTRIBUTE, traceId);
         return true;
     }
 

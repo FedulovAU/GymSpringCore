@@ -8,8 +8,7 @@ import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
 import gym.dto.response.TraineeRegistration;
-import gym.dto.response.Trainer;
-import gym.dto.response.Training;
+import gym.dto.response.Trainings;
 import gym.service.TraineeService;
 import gym.service.TrainingService;
 import gym.service.exception.ProfileNotFoundException;
@@ -26,8 +25,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
-import java.util.List;
 
 @RestController
 @RequestMapping("/trainees")
@@ -47,12 +44,14 @@ public class TraineeController {
     }
 
     @GetMapping
+    @ResponseStatus(HttpStatus.OK)
     public Trainee getProfile(Credentials credentials, @RequestParam String username) {
         return traineeService.findByUsername(credentials, username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
     }
 
     @PutMapping("/{id}")
+    @ResponseStatus(HttpStatus.OK)
     public Trainee update(
             Credentials credentials,
             @PathVariable long id,
@@ -67,6 +66,7 @@ public class TraineeController {
     }
 
     @PatchMapping("/{id}/password")
+    @ResponseStatus(HttpStatus.OK)
     public void changePassword(
             Credentials credentials,
             @PathVariable long id,
@@ -74,8 +74,9 @@ public class TraineeController {
         traineeService.changePassword(credentials, id, request);
     }
 
-    @PutMapping("/{id}/trainers")
-    public List<Trainer> updateAssignedTrainers(
+    @PatchMapping("/{id}/trainers")
+    @ResponseStatus(HttpStatus.OK)
+    public Trainee updateAssignedTrainers(
             Credentials credentials,
             @PathVariable long id,
             @Valid @RequestBody UpdateAssignedTrainers request) {
@@ -83,12 +84,14 @@ public class TraineeController {
     }
 
     @PatchMapping("/{id}/switch-active")
+    @ResponseStatus(HttpStatus.OK)
     public void switchActive(Credentials credentials, @PathVariable long id) {
         traineeService.switchActive(credentials, id);
     }
 
     @PostMapping("/trainings")
-    public List<Training> getTrainings(
+    @ResponseStatus(HttpStatus.OK)
+    public Trainings getTrainings(
             Credentials credentials,
             @Valid @RequestBody TraineeTrainingsFilter filter) {
         return trainingService.getTraineeTrainings(credentials, filter);

@@ -9,30 +9,40 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.net.URI;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GymExceptionHandler extends ResponseEntityExceptionHandler {
+    private static final String PROBLEM_TYPE_PREFIX = "/problems/";
+    private static final String TRACE_ID_PROPERTY = "traceId";
 
     @ExceptionHandler(AuthenticationException.class)
-    public ProblemDetail handleAuthentication(AuthenticationException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.UNAUTHORIZED, exception.getMessage());
+    public ProblemDetail handleAuthentication(AuthenticationException exception, WebRequest request) {
+        var status = HttpStatus.UNAUTHORIZED;
+        return problem(status, "authentication-failed", "Authentication Failed", exception.getMessage(), request);
     }
 
     @ExceptionHandler(ProfileNotFoundException.class)
-    public ProblemDetail handleProfileNotFound(ProfileNotFoundException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, exception.getMessage());
+    public ProblemDetail handleProfileNotFound(ProfileNotFoundException exception, WebRequest request) {
+        var status = HttpStatus.NOT_FOUND;
+        return problem(status, "profile-not-found", "Profile Not Found", exception.getMessage(), request);
     }
 
     @ExceptionHandler(CannotScheduleTrainingException.class)
-    public ProblemDetail handleCannotSchedule(CannotScheduleTrainingException exception) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, exception.getMessage());
+    public ProblemDetail handleCannotSchedule(CannotScheduleTrainingException exception, WebRequest request) {
+        var status = HttpStatus.CONFLICT;
+        var title = "Training Cannot Be Scheduled";
+        return problem(status, "training-cannot-be-scheduled", title, exception.getMessage(), request);
     }
 
     @Override
@@ -45,7 +55,34 @@ public class GymExceptionHandler extends ResponseEntityExceptionHandler {
                 .map(MessageSourceResolvable::getDefaultMessage)
                 .sorted()
                 .collect(Collectors.joining(" "));
-        var problem = ProblemDetail.forStatusAndDetail(status, detail);
+        var problem = problem(status, "validation-failed", "Validation Failed", detail, request);
         return handleExceptionInternal(exception, problem, headers, status, request);
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException exception,
+            HttpHeaders headers,
+            HttpStatusCode status,
+            WebRequest request) {
+        var detail = "Request body is missing or is not valid JSON of the expected structure.";
+        var problem = problem(status, "malformed-request-body", "Malformed Request Body", detail, request);
+        return handleExceptionInternal(exception, problem, headers, status, request);
+    }
+
+    private ProblemDetail problem(
+            HttpStatusCode status,
+            String type,
+            String title,
+            String detail,
+            WebRequest request) {
+        var problem = ProblemDetail.forStatus(status);
+        problem.setType(URI.create(PROBLEM_TYPE_PREFIX + type));
+        problem.setTitle(title);
+        problem.setDetail(detail);
+        problem.setInstance(URI.create(((ServletWebRequest) request).getRequest().getRequestURI()));
+        var traceId = request.getAttribute(TraceIdInterceptor.TRACE_ID_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+        problem.setProperty(TRACE_ID_PROPERTY, traceId);
+        return problem;
     }
 }

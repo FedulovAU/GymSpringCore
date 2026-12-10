@@ -9,7 +9,6 @@ import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
 import gym.dto.response.TraineeRegistration;
-import gym.dto.response.Trainer;
 import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
@@ -79,7 +78,7 @@ public class TraineeService {
 
         TraineeEntity trainee = getOwnedTrainee(credentials, id);
         var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), request);
-        userRepository.update(updatedUser);
+        userRepository.save(updatedUser);
         log.info("changePassword completed, traineeId={}.", trainee.getId());
     }
 
@@ -96,7 +95,7 @@ public class TraineeService {
     }
 
     @Transactional
-    public List<Trainer> updateAssignedTrainers(Credentials credentials, Long id, UpdateAssignedTrainers request) {
+    public Trainee updateAssignedTrainers(Credentials credentials, Long id, UpdateAssignedTrainers request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
         TraineeEntity trainee = getOwnedTrainee(credentials, id);
@@ -114,9 +113,7 @@ public class TraineeService {
 
         log.info("updateAssignedTrainers completed, traineeId={}, trainerIds={}.",
                 trainee.getId(), request.trainerIds());
-        return trainers.stream()
-                .map(gymMapper::toTrainerWithoutTrainees)
-                .toList();
+        return gymMapper.toTrainee(trainee);
     }
 
     @Transactional
@@ -126,7 +123,7 @@ public class TraineeService {
         TraineeEntity trainee = getOwnedTrainee(credentials, id);
         boolean isActive = !trainee.getUser().isActive();
         var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), isActive);
-        userRepository.update(updatedUser);
+        userRepository.save(updatedUser);
         log.info("switchActive completed, traineeId={}, isActive={}.", trainee.getId(), isActive);
         return isActive;
     }

@@ -13,31 +13,25 @@ Run all commands from the project root folder.
 
 ## Launch
 
-1. Start the database and wait until it is ready:
+The application is packaged as a WAR and runs in Tomcat 11 in Docker, next to the database.
+
+1. Build the WAR:
 
    ```bash
-   docker compose up -d --wait
+   mvn package
    ```
 
-   The first start downloads the `postgres:19` image.
-
-2. Run the application:
+2. This step builds the Tomcat image with the WAR, then start the database and Tomcat:
 
    ```bash
-   mvn compile exec:java
+   docker compose up -d --build --wait
    ```
 
-   `compile` makes sure the code is up to date; `exec:java` then starts `gym.Program`
-   (configured in `pom.xml`) with the project's classpath, inside Maven's JVM.
-
-3. Stop the database when you are done:
+3. Stop everything when you are done:
 
    ```bash
    docker compose down
    ```
-
-The database container keeps running between application starts, so step 1 is needed only once
-per session.
 
 ## REST API
 
@@ -57,10 +51,15 @@ and port come from `.env`:
 | `DB_USER` | `gym_user` |
 | `DB_PASSWORD` | `gym_pass` |
 | `DB_PORT` | `5432` |
+| `SERVER_PORT` | `8080` |
+| `DEBUG_PORT` | `5005` |
 
-The application reads the same variables from its environment and falls back to these values
-when they are not set. If you change `.env`, set the same variables in the environment the
-application runs in.
+`DB_PORT`, `SERVER_PORT` and `DEBUG_PORT` are the ports published on `localhost`.
+
+The application reads the `DB_*` variables from its environment and falls back to the values
+above when they are not set. `compose.yaml` passes them to the Tomcat container. It sets
+`DB_HOST=postgres` and `DB_PORT=5432` there, so Tomcat reaches the database over the
+Compose network.
 
 ### Schema and data
 
@@ -102,37 +101,39 @@ to start if one is missing.
 | `hibernate.entity-package` | `gym.data` | Package scanned for entities. |
 | `hibernate.hbm2ddl.database-action` | `validate` | What Hibernate does with the schema on start. |
 | `hibernate.physical-naming-strategy` | snake case | How Hibernate maps entity and field names to tables and columns. |
-| `server.port` | `8080` | HTTP port of the embedded Tomcat. Overridden by the `SERVER_PORT` variable. |
-| `server.context-path` | empty | Path prefix of all API calls. |
-| `server.base-dir` | `${java.io.tmpdir}/gym-tomcat` | Tomcat working folder. |
+
+The port and the path prefix aren't application properties. Tomcat owns them: the port is
+published by `compose.yaml` (`SERVER_PORT`), and the path is empty because the WAR is `ROOT.war`.
 
 `RequestValidationTest` doesn't read this file: it sets the same limits in code. If you change a
 `validation.*` value, change it in the test too.
 
 ## Logging
 
-Application logs go to the console and to `logs/gym.log`, relative to the folder the app is
-started from. Hibernate SQL statements go only to `logs/gym.log`. Logging is configured in
+Application logs go to the console (`docker logs gym-tomcat`) and to `logs/gym.log`. Hibernate
+SQL statements go only to `logs/gym.log`. Logging is configured in
 `src/main/resources/logback.xml`.
+
+`compose.yaml` mounts the project's `logs/` folder as Tomcat's `logs/` folder. That folder holds
+`gym.log` and Tomcat's own logs: `catalina.<date>.log`, `localhost.<date>.log` and the access log.
 
 ## Build
 
-Compile, run the tests and package the jar:
+Compile, run the tests and package the WAR:
 
 ```bash
 mvn package
 ```
 
-The jar is written to `target/GymSpringCore-1.0-SNAPSHOT.jar`.
+The WAR is written to `target/ROOT.war`. Its dependencies are in `WEB-INF/lib`, except the
+Servlet API, which Tomcat provides (`provided` scope). The application has no `main` method and
+no `web.xml`. It runs only in a servlet container.
 
 Build without running the tests:
 
 ```bash
 mvn package -DskipTests
 ```
-
-> The jar has no main class in its manifest and doesn't include dependencies,
-> so it isn't started with `java -jar`. Use `mvn compile exec:java` as described above.
 
 ## Tests
 
@@ -160,16 +161,14 @@ Test reports are written to `target/surefire-reports/`.
 
 ## Debug
 
-These commands start a JVM that waits until a debugger attaches to the given port on
-`localhost`. Any JVM debugger that supports remote attach works.
+Any JVM debugger that supports remote attach works.
 
-Application, waits on port **8000** (start the database first):
+Application: Tomcat runs with `catalina.sh jpda run` and always listens for a debugger on port
+**5005** (`DEBUG_PORT`). It doesn't wait for one. Attach to `localhost:5005` while the
+containers are running.
 
-```bash
-mvnDebug compile exec:java
-```
-
-Tests, wait on port **5005**:
+Tests: this command waits until a debugger attaches on port **5005**. Stop the Tomcat
+container first, or change `DEBUG_PORT`, because both use the same port.
 
 ```bash
 mvn test -Dmaven.surefire.debug

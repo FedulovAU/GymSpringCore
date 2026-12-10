@@ -16,8 +16,11 @@ import gym.dto.response.Trainee;
 import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
 import gym.dto.response.TrainerRegistration;
+import gym.dto.response.Trainers;
 import gym.dto.response.Training;
 import gym.dto.response.TrainingTypeReference;
+import gym.dto.response.TrainingTypes;
+import gym.dto.response.Trainings;
 import gym.enums.TrainingType;
 import gym.service.helper.UsernameGenerator.UsernameGenerationResult;
 import org.junit.jupiter.api.Test;
@@ -173,6 +176,50 @@ class GymMapperTest {
         var expectedTraining = new Training(
                 3L, expectedTrainee, expectedTrainer, "Morning WOD", TrainingType.CROSSFIT, START, 90);
         assertEquals(expectedTraining, mapper.toTraining(training));
+        verify(trainer.getSpecialization()).getTrainingType();
+        verify(crossfit).getTrainingType();
+    }
+
+    @Test
+    void toTrainingTypes_wrapsMappedReferences() {
+        var fitness = new TrainingTypeEntity();
+        fitness.setId(3L);
+        fitness.setTrainingType(TrainingType.FITNESS);
+
+        var expectedReference = new TrainingTypeReference(3L, TrainingType.FITNESS);
+        var expectedTrainingTypes = new TrainingTypes(List.of(expectedReference));
+        assertEquals(expectedTrainingTypes, mapper.toTrainingTypes(List.of(fitness)));
+    }
+
+    @Test
+    void toTrainers_wrapsTrainersWithoutNestedTrainees() {
+        var trainer = annaTrainer();
+        trainer.getTrainees().add(johnTrainee());
+
+        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, null);
+        assertEquals(new Trainers(List.of(expectedTrainer)), mapper.toTrainers(List.of(trainer)));
+        verify(trainer.getSpecialization()).getTrainingType();
+    }
+
+    @Test
+    void toTrainings_wrapsMappedTrainings() {
+        var trainee = johnTrainee();
+        var trainer = annaTrainer();
+        var crossfit = trainingType(TrainingType.CROSSFIT);
+        var training = new TrainingEntity();
+        training.setId(3L);
+        training.setTrainee(trainee);
+        training.setTrainer(trainer);
+        training.setTrainingName("Morning WOD");
+        training.setTrainingType(crossfit);
+        training.setTrainingDate(START);
+        training.setTrainingDurationMinutes(90);
+
+        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St", null);
+        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, null);
+        var expectedTraining = new Training(
+                3L, expectedTrainee, expectedTrainer, "Morning WOD", TrainingType.CROSSFIT, START, 90);
+        assertEquals(new Trainings(List.of(expectedTraining)), mapper.toTrainings(List.of(training)));
         verify(trainer.getSpecialization()).getTrainingType();
         verify(crossfit).getTrainingType();
     }

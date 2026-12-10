@@ -6,7 +6,7 @@ import java.security.SecureRandom;
 
 @Component
 public class PasswordGenerator {
-    private static final String ALPHABET =
+    public static final String ALPHABET =
             "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
     private static final int LENGTH = 10;
 
