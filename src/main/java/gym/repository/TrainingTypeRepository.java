@@ -5,6 +5,7 @@ import gym.enums.TrainingType;
 import org.hibernate.SessionFactory;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
 import java.util.Optional;
 
 @Repository
@@ -23,5 +24,11 @@ public class TrainingTypeRepository {
                         TrainingTypeEntity.class)
                 .setParameter("trainingType", trainingType)
                 .uniqueResultOptional();
+    }
+
+    public List<TrainingTypeEntity> findAll() {
+        return sessionFactory.getCurrentSession()
+                .createSelectionQuery("select tt from TrainingTypeEntity tt order by tt.id", TrainingTypeEntity.class)
+                .getResultList();
     }
 }

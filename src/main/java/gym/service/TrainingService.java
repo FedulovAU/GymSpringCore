@@ -8,14 +8,16 @@ import gym.dto.request.Credentials;
 import gym.dto.request.TraineeTrainingsFilter;
 import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.response.Training;
+import gym.dto.response.TrainingTypes;
+import gym.dto.response.Trainings;
 import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingRepository;
+import gym.repository.TrainingTypeRepository;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
-import gym.service.validation.RequestValidator;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,29 +31,28 @@ public class TrainingService {
     private final TrainingRepository trainingRepository;
     private final TraineeRepository traineeRepository;
     private final TrainerRepository trainerRepository;
+    private final TrainingTypeRepository trainingTypeRepository;
     private final AuthenticationService authenticationService;
-    private final RequestValidator requestValidator;
     private final GymMapper gymMapper;
 
     public TrainingService(
             TrainingRepository trainingRepository,
             TraineeRepository traineeRepository,
             TrainerRepository trainerRepository,
+            TrainingTypeRepository trainingTypeRepository,
             AuthenticationService authenticationService,
-            RequestValidator requestValidator,
             GymMapper gymMapper) {
         this.trainingRepository = trainingRepository;
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
+        this.trainingTypeRepository = trainingTypeRepository;
         this.authenticationService = authenticationService;
-        this.requestValidator = requestValidator;
         this.gymMapper = gymMapper;
     }
 
     @Transactional
     public Training addTraining(Credentials credentials, AddTraining request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
-        requestValidator.validateAddTrainingRequest(request);
 
         TraineeEntity trainee = getActiveTrainee(request.traineeId());
         TrainerEntity trainer = getActiveTrainer(request.trainerId());
@@ -71,25 +72,27 @@ public class TrainingService {
     }
 
     @Transactional(readOnly = true)
-    public List<Training> getTraineeTrainings(
-            Credentials credentials, TraineeTrainingsFilter filter) {
+    public Trainings getTraineeTrainings(Credentials credentials, TraineeTrainingsFilter filter) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
-        return trainingRepository.findTraineeTrainings(filter)
-                .stream()
-                .map(gymMapper::toTraining)
-                .toList();
+        var trainings = trainingRepository.findTraineeTrainings(filter);
+        return gymMapper.toTrainings(trainings);
     }
 
     @Transactional(readOnly = true)
-    public List<Training> getTrainerTrainings(
-            Credentials credentials, TrainerTrainingsFilter filter) {
+    public Trainings getTrainerTrainings(Credentials credentials, TrainerTrainingsFilter filter) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
-        return trainingRepository.findTrainerTrainings(filter)
-                .stream()
-                .map(gymMapper::toTraining)
-                .toList();
+        var trainings = trainingRepository.findTrainerTrainings(filter);
+        return gymMapper.toTrainings(trainings);
+    }
+
+    @Transactional(readOnly = true)
+    public TrainingTypes getTrainingTypes(Credentials credentials, Role role) {
+        authenticationService.requireValidCredentials(credentials, role);
+
+        var trainingTypes = trainingTypeRepository.findAll();
+        return gymMapper.toTrainingTypes(trainingTypes);
     }
 
     private static void ensureNoOverlap(List<TrainingEntity> existing, AddTraining request, String who) {

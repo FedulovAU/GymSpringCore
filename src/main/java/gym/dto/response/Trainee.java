@@ -1,6 +1,7 @@
 package gym.dto.response;
 
 import java.time.LocalDate;
+import java.util.List;
 
 public record Trainee(
         long id,
@@ -8,5 +9,6 @@ public record Trainee(
         String firstName,
         String lastName,
         LocalDate dateOfBirth,
-        String address) {
+        String address,
+        List<Trainer> trainers) {
 }

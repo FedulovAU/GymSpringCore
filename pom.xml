@@ -7,6 +7,7 @@
     <groupId>org.example</groupId>
     <artifactId>GymSpringCore</artifactId>
     <version>1.0-SNAPSHOT</version>
+    <packaging>war</packaging>
 
     <properties>
         <maven.compiler.source>27</maven.compiler.source>
@@ -27,6 +28,9 @@
         <spring.version>7.0.11</spring.version>
         <hibernate.version>7.4.17.Final</hibernate.version>
         <postgresql.version>42.7.15</postgresql.version>
+        <servlet-api.version>6.1.0</servlet-api.version>
+        <hibernate-validator.version>9.2.0.Final</hibernate-validator.version>
+        <expressly.version>6.0.0</expressly.version>
     </properties>
 
     <dependencyManagement>
@@ -64,9 +68,30 @@
             <version>${spring.version}</version>
         </dependency>
         <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-webmvc</artifactId>
+            <version>${spring.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>jakarta.servlet</groupId>
+            <artifactId>jakarta.servlet-api</artifactId>
+            <version>${servlet-api.version}</version>
+            <scope>provided</scope>
+        </dependency>
+        <dependency>
             <groupId>org.hibernate.orm</groupId>
             <artifactId>hibernate-core</artifactId>
             <version>${hibernate.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.hibernate.validator</groupId>
+            <artifactId>hibernate-validator</artifactId>
+            <version>${hibernate-validator.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.glassfish.expressly</groupId>
+            <artifactId>expressly</artifactId>
+            <version>${expressly.version}</version>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
@@ -135,6 +160,7 @@
     </dependencies>
 
     <build>
+        <finalName>ROOT</finalName>
         <plugins>
             <!-- Since JDK 23 javac no longer runs annotation processors found on the classpath,
                  so Lombok must be registered explicitly as an annotation processor. -->
@@ -143,6 +169,7 @@
                 <artifactId>maven-compiler-plugin</artifactId>
                 <version>3.16.0</version>
                 <configuration>
+                    <parameters>true</parameters>
                     <annotationProcessorPaths>
                         <path>
                             <groupId>org.projectlombok</groupId>
@@ -177,15 +204,10 @@
                 </configuration>
             </plugin>
 
-            <!-- Runs the application: mvn compile exec:java
-                 Starts gym.Program inside Maven's JVM with the project's runtime classpath. -->
             <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <version>3.5.0</version>
-                <configuration>
-                    <mainClass>gym.Program</mainClass>
-                </configuration>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-war-plugin</artifactId>
+                <version>3.4.0</version>
             </plugin>
         </plugins>
     </build>

@@ -13,15 +13,18 @@ import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.response.Trainee;
 import gym.dto.response.Trainer;
 import gym.dto.response.Training;
+import gym.dto.response.TrainingTypeReference;
+import gym.dto.response.TrainingTypes;
+import gym.dto.response.Trainings;
 import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingRepository;
+import gym.repository.TrainingTypeRepository;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.AuthenticationException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
-import gym.service.validation.RequestValidator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -68,6 +71,8 @@ class TrainingServiceTest {
     @Mock
     private TrainerRepository trainerRepository;
     @Mock
+    private TrainingTypeRepository trainingTypeRepository;
+    @Mock
     private AuthenticationService authenticationService;
 
     @Mock
@@ -79,8 +84,8 @@ class TrainingServiceTest {
                 trainingRepository,
                 traineeRepository,
                 trainerRepository,
+                trainingTypeRepository,
                 authenticationService,
-                new RequestValidator(),
                 new GymMapper());
     }
 
@@ -151,8 +156,8 @@ class TrainingServiceTest {
 
         Training result = service.addTraining(TRAINER_CREDENTIALS, request());
 
-        var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null);
-        var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT);
+        var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null, null);
+        var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT, null);
         var expectedTraining = new Training(
                 TRAINING_ID, expectedTrainee, expectedTrainer, "Morning", TrainingType.CROSSFIT, START, ONE_HOUR);
         assertEquals(expectedTraining, result);
@@ -223,8 +228,8 @@ class TrainingServiceTest {
 
         Training result = service.addTraining(TRAINER_CREDENTIALS, request());
 
-        var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null);
-        var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT);
+        var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null, null);
+        var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT, null);
         var expectedTraining = new Training(
                 TRAINING_ID, expectedTrainee, expectedTrainer, "Morning", TrainingType.CROSSFIT, START, ONE_HOUR);
         assertEquals(expectedTraining, result);
@@ -310,13 +315,13 @@ class TrainingServiceTest {
         var filter = new TrainerTrainingsFilter(TRAINER, null, null, "John");
         when(trainingRepository.findTrainerTrainings(filter)).thenReturn(List.of(training));
 
-        List<Training> result = service.getTrainerTrainings(TRAINER_CREDENTIALS, filter);
+        Trainings result = service.getTrainerTrainings(TRAINER_CREDENTIALS, filter);
 
-        var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null);
-        var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT);
+        var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null, null);
+        var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT, null);
         var expectedTraining = new Training(
                 TRAINING_ID, expectedTrainee, expectedTrainer, "Morning", TrainingType.CROSSFIT, START, ONE_HOUR);
-        assertEquals(List.of(expectedTraining), result);
+        assertEquals(new Trainings(List.of(expectedTraining)), result);
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verify(trainingRepository).findTrainerTrainings(filter);
         verify(trainer.getSpecialization()).getTrainingType();
@@ -355,5 +360,31 @@ class TrainingServiceTest {
 
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
         verifyNoInteractions(trainingRepository);
+    }
+
+    @Test
+    void getTrainingTypes_validCredentials_returnsAllTypes() {
+        var fitness = new TrainingTypeEntity();
+        fitness.setId(3L);
+        fitness.setTrainingType(TrainingType.FITNESS);
+        when(trainingTypeRepository.findAll()).thenReturn(List.of(fitness));
+
+        TrainingTypes result = service.getTrainingTypes(TRAINEE_CREDENTIALS, Role.TRAINEE);
+
+        var expectedReference = new TrainingTypeReference(3L, TrainingType.FITNESS);
+        assertEquals(new TrainingTypes(List.of(expectedReference)), result);
+        verify(authenticationService).requireValidCredentials(TRAINEE_CREDENTIALS, Role.TRAINEE);
+        verify(trainingTypeRepository).findAll();
+    }
+
+    @Test
+    void getTrainingTypes_invalidCredentials_throwsBeforeTouchingDatabase() {
+        reject(TRAINER_CREDENTIALS, Role.TRAINER);
+
+        assertThrows(AuthenticationException.class,
+                () -> service.getTrainingTypes(TRAINER_CREDENTIALS, Role.TRAINER));
+
+        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        verifyNoInteractions(trainingTypeRepository);
     }
 }

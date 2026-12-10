@@ -9,17 +9,25 @@ import gym.dto.request.AddTraining;
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.CreateTrainer;
+import gym.dto.request.Credentials;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainee;
+import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
+import gym.dto.response.TrainerRegistration;
+import gym.dto.response.Trainers;
 import gym.dto.response.Training;
+import gym.dto.response.TrainingTypeReference;
+import gym.dto.response.TrainingTypes;
+import gym.dto.response.Trainings;
 import gym.enums.TrainingType;
 import gym.service.helper.UsernameGenerator.UsernameGenerationResult;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -66,29 +74,81 @@ class GymMapperTest {
         return entity;
     }
 
-    @Test
-    void toTrainee_mapsUserAndTraineeFields() {
+    private static TraineeEntity johnTrainee() {
         var trainee = new TraineeEntity();
         trainee.setId(1L);
         trainee.setUser(johnUser());
         trainee.setDateOfBirth(BIRTH_DATE);
         trainee.setAddress("1 Main St");
-
-        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St");
-        assertEquals(expectedTrainee, mapper.toTrainee(trainee));
+        return trainee;
     }
 
-    @Test
-    void toTrainer_mapsUserAndSpecialization() {
+    private static TrainerEntity annaTrainer() {
         var trainer = new TrainerEntity();
         trainer.setId(2L);
         trainer.setUser(annaUser());
-        var specialization = trainingType(TrainingType.CROSSFIT);
-        trainer.setSpecialization(specialization);
+        trainer.setSpecialization(trainingType(TrainingType.CROSSFIT));
+        return trainer;
+    }
 
-        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT);
+    @Test
+    void toTrainee_mapsUserTraineeFieldsAndTrainersWithoutNestedTrainees() {
+        var trainee = johnTrainee();
+        var trainer = annaTrainer();
+        trainee.getTrainers().add(trainer);
+        trainer.getTrainees().add(trainee);
+
+        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, null);
+        var expectedTrainers = List.of(expectedTrainer);
+        var expectedTrainee = new Trainee(
+                1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St", expectedTrainers);
+        assertEquals(expectedTrainee, mapper.toTrainee(trainee));
+        verify(trainer.getSpecialization()).getTrainingType();
+    }
+
+    @Test
+    void toTrainer_mapsUserSpecializationAndTraineesWithoutNestedTrainers() {
+        var trainer = annaTrainer();
+        var trainee = johnTrainee();
+        trainer.getTrainees().add(trainee);
+        trainee.getTrainers().add(trainer);
+
+        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St", null);
+        var expectedTrainees = List.of(expectedTrainee);
+        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, expectedTrainees);
         assertEquals(expectedTrainer, mapper.toTrainer(trainer));
-        verify(specialization).getTrainingType();
+        verify(trainer.getSpecialization()).getTrainingType();
+    }
+
+    @Test
+    void toTraineeRegistration_mapsProfileAndCredentials() {
+        var trainee = johnTrainee();
+
+        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St", List.of());
+        var expectedCredentials = new Credentials("John_Smith", "secret12345");
+        var expectedRegistration = new TraineeRegistration(expectedTrainee, expectedCredentials);
+        assertEquals(expectedRegistration, mapper.toTraineeRegistration(trainee));
+    }
+
+    @Test
+    void toTrainerRegistration_mapsProfileAndCredentials() {
+        var trainer = annaTrainer();
+
+        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, List.of());
+        var expectedCredentials = new Credentials("Anna_Lee", "secret67890");
+        var expectedRegistration = new TrainerRegistration(expectedTrainer, expectedCredentials);
+        assertEquals(expectedRegistration, mapper.toTrainerRegistration(trainer));
+        verify(trainer.getSpecialization()).getTrainingType();
+    }
+
+    @Test
+    void toTrainingTypeReference_mapsIdAndType() {
+        var fitness = new TrainingTypeEntity();
+        fitness.setId(3L);
+        fitness.setTrainingType(TrainingType.FITNESS);
+
+        var expectedReference = new TrainingTypeReference(3L, TrainingType.FITNESS);
+        assertEquals(expectedReference, mapper.toTrainingTypeReference(fitness));
     }
 
     @Test
@@ -111,11 +171,55 @@ class GymMapperTest {
         training.setTrainingDate(START);
         training.setTrainingDurationMinutes(90);
 
-        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, null);
-        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT);
+        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, null, null);
+        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, null);
         var expectedTraining = new Training(
                 3L, expectedTrainee, expectedTrainer, "Morning WOD", TrainingType.CROSSFIT, START, 90);
         assertEquals(expectedTraining, mapper.toTraining(training));
+        verify(trainer.getSpecialization()).getTrainingType();
+        verify(crossfit).getTrainingType();
+    }
+
+    @Test
+    void toTrainingTypes_wrapsMappedReferences() {
+        var fitness = new TrainingTypeEntity();
+        fitness.setId(3L);
+        fitness.setTrainingType(TrainingType.FITNESS);
+
+        var expectedReference = new TrainingTypeReference(3L, TrainingType.FITNESS);
+        var expectedTrainingTypes = new TrainingTypes(List.of(expectedReference));
+        assertEquals(expectedTrainingTypes, mapper.toTrainingTypes(List.of(fitness)));
+    }
+
+    @Test
+    void toTrainers_wrapsTrainersWithoutNestedTrainees() {
+        var trainer = annaTrainer();
+        trainer.getTrainees().add(johnTrainee());
+
+        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, null);
+        assertEquals(new Trainers(List.of(expectedTrainer)), mapper.toTrainers(List.of(trainer)));
+        verify(trainer.getSpecialization()).getTrainingType();
+    }
+
+    @Test
+    void toTrainings_wrapsMappedTrainings() {
+        var trainee = johnTrainee();
+        var trainer = annaTrainer();
+        var crossfit = trainingType(TrainingType.CROSSFIT);
+        var training = new TrainingEntity();
+        training.setId(3L);
+        training.setTrainee(trainee);
+        training.setTrainer(trainer);
+        training.setTrainingName("Morning WOD");
+        training.setTrainingType(crossfit);
+        training.setTrainingDate(START);
+        training.setTrainingDurationMinutes(90);
+
+        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St", null);
+        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, null);
+        var expectedTraining = new Training(
+                3L, expectedTrainee, expectedTrainer, "Morning WOD", TrainingType.CROSSFIT, START, 90);
+        assertEquals(new Trainings(List.of(expectedTraining)), mapper.toTrainings(List.of(training)));
         verify(trainer.getSpecialization()).getTrainingType();
         verify(crossfit).getTrainingType();
     }
@@ -155,18 +259,14 @@ class GymMapperTest {
     }
 
     @Test
-    void toUpdatedTrainee_changesOnlyProvidedFieldsInNewInstance() {
-        var trainee = new TraineeEntity();
-        trainee.setId(1L);
-        trainee.setUser(johnUser());
-        trainee.setDateOfBirth(BIRTH_DATE);
-        trainee.setAddress("1 Main St");
+    void toUpdatedTrainee_missingDateOfBirth_keepsCurrentOneInNewInstance() {
+        var trainee = johnTrainee();
 
-        var request = new UpdateTrainee(1L, null, "Brown", null, "2 New Rd");
+        var request = new UpdateTrainee("John", "Brown", null, "2 New Rd");
         TraineeEntity result = mapper.toUpdatedTrainee(trainee, request);
 
-        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Brown", BIRTH_DATE, "2 New Rd");
-        var originalTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St");
+        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Brown", BIRTH_DATE, "2 New Rd", List.of());
+        var originalTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St", List.of());
         assertThat(result).isNotSameAs(trainee);
         assertThat(result.getUser()).isNotSameAs(trainee.getUser());
         assertThat(result.getUser().getPassword()).isEqualTo("secret12345");
@@ -178,7 +278,7 @@ class GymMapperTest {
     void toUpdatedUser_copiesUserWithNewPasswordAndLeavesOriginalUntouched() {
         var user = johnUser();
         user.setId(10L);
-        var request = new ChangePassword(1L, "newPassword1");
+        var request = new ChangePassword("newPassword1");
 
         UserEntity result = mapper.toUpdatedUser(user, request);
 
@@ -202,13 +302,14 @@ class GymMapperTest {
         trainer.setSpecialization(trainingType(TrainingType.FITNESS));
 
         var specialization = Optional.of(trainingType(TrainingType.CROSSFIT));
-        var request = new UpdateTrainer(1L, "Hanna", null, TrainingType.CROSSFIT);
+        var request = new UpdateTrainer("Hanna", "Lee", TrainingType.CROSSFIT);
         TrainerEntity result = mapper.toUpdatedTrainer(trainer, request, specialization);
 
-        var expectedTrainer = new Trainer(1L, "Anna_Lee", "Hanna", "Lee", TrainingType.CROSSFIT);
-        var originalTrainer = new Trainer(1L, "Anna_Lee", "Anna", "Lee", TrainingType.FITNESS);
+        var expectedTrainer = new Trainer(1L, "Anna_Lee", "Hanna", "Lee", TrainingType.CROSSFIT, List.of());
+        var originalTrainer = new Trainer(1L, "Anna_Lee", "Anna", "Lee", TrainingType.FITNESS, List.of());
         assertThat(result).isNotSameAs(trainer);
         assertThat(result.getUser()).isNotSameAs(trainer.getUser());
+        assertThat(result.getTrainees()).isSameAs(trainer.getTrainees());
         assertEquals(expectedTrainer, mapper.toTrainer(result));
         assertEquals(originalTrainer, mapper.toTrainer(trainer));
         verify(trainer.getSpecialization()).getTrainingType();
@@ -222,7 +323,7 @@ class GymMapperTest {
         trainer.setUser(annaUser());
         trainer.setSpecialization(currentSpecialization);
 
-        var request = new UpdateTrainer(1L, null, "Brown", null);
+        var request = new UpdateTrainer("Anna", "Brown", null);
         TrainerEntity result = mapper.toUpdatedTrainer(trainer, request, Optional.empty());
 
         assertThat(result.getSpecialization()).isSameAs(currentSpecialization);

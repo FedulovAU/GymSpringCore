@@ -31,8 +31,12 @@ public class TrainingRepository {
     }
 
     public TrainingEntity save(TrainingEntity training) {
-        sessionFactory.getCurrentSession().persist(training);
-        return training;
+        Session session = sessionFactory.getCurrentSession();
+        if (training.getId() == null && !session.contains(training)) {
+            session.persist(training);
+            return training;
+        }
+        return session.merge(training);
     }
 
     public List<TrainingEntity> findTraineeTrainings(TraineeTrainingsFilter filter) {
