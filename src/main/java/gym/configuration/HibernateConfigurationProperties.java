@@ -1,11 +1,10 @@
 package gym.configuration;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
-@Component
+@ConfigurationProperties("hibernate")
 public record HibernateConfigurationProperties(
-        @Value("${hibernate.entity-package}") String entityPackage,
-        @Value("${hibernate.hbm2ddl.database-action}") String databaseAction,
-        @Value("${hibernate.physical-naming-strategy}") String physicalNamingStrategy) {
+        String entityPackage,
+        String databaseAction,
+        String physicalNamingStrategy) {
 }
