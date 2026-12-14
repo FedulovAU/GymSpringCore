@@ -1,12 +1,12 @@
 INSERT INTO users (first_name, last_name, base_username, username_suffix, username, password, is_active) VALUES
-    ('John', 'Smith',  'John_Smith',  0, 'John_Smith',   'u1egUEoOeN', TRUE),
-    ('John', 'Smith',  'John_Smith',  1, 'John_Smith_1', '6ZvzFttA4A', TRUE),
-    ('Mia',  'Wong',   'Mia_Wong',    0, 'Mia_Wong',     'IJqEpIXZHt', TRUE),
-    ('Kate', 'Green',  'Kate_Green',  0, 'Kate_Green',   '0AoHAs1VFO', TRUE),
-    ('Anna', 'Lee',    'Anna_Lee',    0, 'Anna_Lee',     'afJVUpZxuZ', TRUE),
-    ('Mark', 'Brown',  'Mark_Brown',  0, 'Mark_Brown',   'HHKpfAZCmb', TRUE),
-    ('Sara', 'Connor', 'Sara_Connor', 0, 'Sara_Connor',  'Jb0k5nOSLQ', TRUE),
-    ('Leo',  'Stone',  'Leo_Stone',   0, 'Leo_Stone',    'Qm7tRv2XpL', TRUE);
+    ('John', 'Smith',  'John_Smith',  0, 'John_Smith',   'u1eg#UEoOe', TRUE),
+    ('John', 'Smith',  'John_Smith',  1, 'John_Smith_1', '6Zvz!FttA4', TRUE),
+    ('Mia',  'Wong',   'Mia_Wong',    0, 'Mia_Wong',     'IJq7pIX@Ht', TRUE),
+    ('Kate', 'Green',  'Kate_Green',  0, 'Kate_Green',   '0AoH%s1VFo', TRUE),
+    ('Anna', 'Lee',    'Anna_Lee',    0, 'Anna_Lee',     'afJ8UpZ*uZ', TRUE),
+    ('Mark', 'Brown',  'Mark_Brown',  0, 'Mark_Brown',   'HHK3fAZ-mb', TRUE),
+    ('Sara', 'Connor', 'Sara_Connor', 0, 'Sara_Connor',  'Jb0k5n=SLq', TRUE),
+    ('Leo',  'Stone',  'Leo_Stone',   0, 'Leo_Stone',    'Qm7t+v2XpL', TRUE);
 
 INSERT INTO trainee (date_of_birth, address, user_id)
 SELECT v.date_of_birth, v.address, u.id

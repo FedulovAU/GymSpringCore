@@ -10,7 +10,7 @@ Every call except registration needs the caller's credentials in two headers:
 | Header | Value |
 |---|---|
 | `X-Username` | Username, e.g. `John_Smith` |
-| `X-Password` | Password, e.g. `u1egUEoOeN` |
+| `X-Password` | Password, e.g. `u1eg#UEoOe` |
 
 `/trainees/**` and `GET /trainings/training-types` calls need trainee credentials;
 `/trainers/**` and `POST /trainings` calls need trainer credentials. Calls that change a profile also
@@ -114,7 +114,7 @@ Returns the trainee with the assigned trainers. Any valid trainee credentials wo
 
 ```bash
 curl -i "http://localhost:8080/trainees?username=John_Smith" \
-  -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN"
+  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe"
 ```
 
 ```json
@@ -147,7 +147,7 @@ omitted. `address` must not be blank when present. The username does not change.
 
 ```bash
 curl -i -X PUT http://localhost:8080/trainees/1 \
-  -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN" \
+  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe" \
   -H "Content-Type: application/json" \
   -d '{"firstName": "John", "lastName": "Smith", "address": "14 Oak St"}'
 ```
@@ -161,7 +161,7 @@ trainee.
 
 ```bash
 curl -i -X DELETE "http://localhost:8080/trainees?username=Kate_Green" \
-  -H "X-Username: Kate_Green" -H "X-Password: 0AoHAs1VFO"
+  -H "X-Username: Kate_Green" -H "X-Password: 0AoH%s1VFo"
 ```
 
 ### Change a trainee password
@@ -169,14 +169,15 @@ curl -i -X DELETE "http://localhost:8080/trainees?username=Kate_Green" \
 `PATCH /trainees/{id}/password` → `200 OK`, empty body
 
 Sets a new password for the trainee with this id; the credentials must belong to it.
-`newPassword` must be at least `validation.password-min-length` characters long
+`newPassword` must be between `validation.password-min-length` and `validation.password-max-length` characters long,
+must contain an uppercase letter, a lowercase letter, a digit and a special character,
 and must differ from the old password.
 
 ```bash
 curl -i -X PATCH http://localhost:8080/trainees/1/password \
-  -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN" \
+  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe" \
   -H "Content-Type: application/json" \
-  -d '{"newPassword": "NewSecret123"}'
+  -d '{"newPassword": "NewSecret123!"}'
 ```
 
 ### Update assigned trainers
@@ -190,7 +191,7 @@ trainer id does not exist. Returns the new list of trainers.
 
 ```bash
 curl -i -X PATCH http://localhost:8080/trainees/4/trainers \
-  -H "X-Username: Kate_Green" -H "X-Password: 0AoHAs1VFO" \
+  -H "X-Username: Kate_Green" -H "X-Password: 0AoH%s1VFo" \
   -H "Content-Type: application/json" \
   -d '{"trainerIds": [1, 3]}'
 ```
@@ -213,7 +214,7 @@ inactive trainee cannot get new trainings.
 
 ```bash
 curl -i -X PATCH http://localhost:8080/trainees/1/switch-active \
-  -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN"
+  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe"
 ```
 
 ### Find trainee trainings
@@ -232,7 +233,7 @@ result.
 
 ```bash
 curl -i -X POST http://localhost:8080/trainees/trainings \
-  -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN" \
+  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe" \
   -H "Content-Type: application/json" \
   -d '{"traineeUsername": "John_Smith", "fromDate": "2026-12-01", "toDate": "2026-12-31", "trainerName": "Anna"}'
 ```
@@ -294,7 +295,7 @@ Returns the trainer with the trainees assigned to it. Any valid trainer credenti
 
 ```bash
 curl -i "http://localhost:8080/trainers?username=Sara_Connor" \
-  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5nOSLQ"
+  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5n=SLq"
 ```
 
 ```json
@@ -324,7 +325,7 @@ The username does not change. Returns the updated profile, as in
 
 ```bash
 curl -i -X PUT http://localhost:8080/trainers/3 \
-  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5nOSLQ" \
+  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5n=SLq" \
   -H "Content-Type: application/json" \
   -d '{"firstName": "Sarah", "lastName": "Connor", "specialization": "CROSSFIT"}'
 ```
@@ -338,9 +339,9 @@ the trainer id in the path.
 
 ```bash
 curl -i -X PATCH http://localhost:8080/trainers/1/password \
-  -H "X-Username: Anna_Lee" -H "X-Password: afJVUpZxuZ" \
+  -H "X-Username: Anna_Lee" -H "X-Password: afJ8UpZ*uZ" \
   -H "Content-Type: application/json" \
-  -d '{"newPassword": "NewSecret123"}'
+  -d '{"newPassword": "NewSecret123!"}'
 ```
 
 ### Activate or deactivate a trainer
@@ -352,7 +353,7 @@ inactive trainer cannot get new trainings and is not listed as available.
 
 ```bash
 curl -i -X PATCH http://localhost:8080/trainers/4/switch-active \
-  -H "X-Username: Leo_Stone" -H "X-Password: Qm7tRv2XpL"
+  -H "X-Username: Leo_Stone" -H "X-Password: Qm7t+v2XpL"
 ```
 
 ### Find trainers not assigned to a trainee
@@ -364,7 +365,7 @@ does not exist.
 
 ```bash
 curl -i "http://localhost:8080/trainers/not-assigned?traineeUsername=Kate_Green" \
-  -H "X-Username: Anna_Lee" -H "X-Password: afJVUpZxuZ"
+  -H "X-Username: Anna_Lee" -H "X-Password: afJ8UpZ*uZ"
 ```
 
 ```json
@@ -391,7 +392,7 @@ Returns the trainings of a trainer, in the same format as
 
 ```bash
 curl -i -X POST http://localhost:8080/trainers/trainings \
-  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5nOSLQ" \
+  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5n=SLq" \
   -H "Content-Type: application/json" \
   -d '{"trainerUsername": "Sara_Connor", "fromDate": "2026-12-01", "toDate": "2026-12-02"}'
 ```
@@ -433,7 +434,7 @@ or either of them already has a training at an overlapping time.
 
 ```bash
 curl -i -X POST http://localhost:8080/trainings \
-  -H "X-Username: Leo_Stone" -H "X-Password: Qm7tRv2XpL" \
+  -H "X-Username: Leo_Stone" -H "X-Password: Qm7t+v2XpL" \
   -H "Content-Type: application/json" \
   -d '{"traineeId": 1, "trainerId": 4, "trainingName": "Evening run", "trainingDate": "2026-12-20T18:00:00", "trainingDurationMinutes": 45}'
 ```
@@ -442,7 +443,7 @@ Example of a validation error:
 
 ```bash
 curl -i -X POST http://localhost:8080/trainings \
-  -H "X-Username: Leo_Stone" -H "X-Password: Qm7tRv2XpL" \
+  -H "X-Username: Leo_Stone" -H "X-Password: Qm7t+v2XpL" \
   -H "Content-Type: application/json" \
   -d '{"traineeId": 1, "trainerId": 4, "trainingName": "", "trainingDate": "2026-12-20T18:00:00", "trainingDurationMinutes": 5}'
 ```
@@ -464,7 +465,7 @@ trainer credentials → `200 OK`
 
 ```bash
 curl -i http://localhost:8080/trainings/training-types \
-  -H "X-Username: John_Smith" -H "X-Password: u1egUEoOeN"
+  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe"
 ```
 
 ```json

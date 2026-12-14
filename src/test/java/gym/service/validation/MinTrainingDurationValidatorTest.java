@@ -19,7 +19,7 @@ import static org.mockito.Mockito.when;
 class MinTrainingDurationValidatorTest {
 
     private static final ValidationConfigurationProperties PROPERTIES =
-            new ValidationConfigurationProperties(15, 15, 5, 10);
+            new ValidationConfigurationProperties(15, 15, 5, 10, 64);
     private static final String MESSAGE = "Training duration must be at least 15 minutes.";
 
     @Mock

@@ -10,9 +10,9 @@ import java.lang.annotation.Target;
 
 @Target({ElementType.FIELD, ElementType.RECORD_COMPONENT, ElementType.PARAMETER})
 @Retention(RetentionPolicy.RUNTIME)
-@Constraint(validatedBy = PasswordLengthValidator.class)
-public @interface PasswordLength {
-    String message() default "Password is too short.";
+@Constraint(validatedBy = PasswordPolicyValidator.class)
+public @interface PasswordPolicy {
+    String message() default "Password does not meet the policy.";
 
     Class<?>[] groups() default {};
 

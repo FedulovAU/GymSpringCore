@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
 class RequestValidationTest {
 
     private static final ValidationConfigurationProperties PROPERTIES =
-            new ValidationConfigurationProperties(15, 15, 5, 10);
+            new ValidationConfigurationProperties(15, 15, 5, 10, 64);
     private static final LocalDate BIRTH_DATE = LocalDate.of(1990, 5, 17);
 
     @Mock
@@ -99,7 +99,7 @@ class RequestValidationTest {
     @Test
     void changeTraineePassword_validPassword_hasNoViolations() {
         when(userRepository.findByUsername(null)).thenReturn(Optional.empty());
-        var request = new ChangePassword("newPassword1");
+        var request = new ChangePassword("newPassword1!");
 
         assertTrue(messages(request).isEmpty());
         verify(userRepository).findByUsername(null);

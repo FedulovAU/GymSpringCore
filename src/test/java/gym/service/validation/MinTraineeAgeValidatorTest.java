@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 class MinTraineeAgeValidatorTest {
 
     private static final ValidationConfigurationProperties PROPERTIES =
-            new ValidationConfigurationProperties(15, 15, 5, 10);
+            new ValidationConfigurationProperties(15, 15, 5, 10, 64);
     private static final String MESSAGE = "Trainee must be at least 5 years old.";
 
     @Mock

@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 class ScheduledAheadValidatorTest {
 
     private static final ValidationConfigurationProperties PROPERTIES =
-            new ValidationConfigurationProperties(15, 15, 5, 10);
+            new ValidationConfigurationProperties(15, 15, 5, 10, 64);
     private static final String MESSAGE =
             "Training date cannot be scheduled in the past or within 15 minutes from now.";
 
