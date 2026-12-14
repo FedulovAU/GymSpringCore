@@ -1,5 +1,6 @@
 package gym.controller;
 
+import gym.configuration.ProblemDetailConfigurationProperties;
 import gym.service.exception.AuthenticationException;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
@@ -23,8 +24,13 @@ import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GymExceptionHandler extends ResponseEntityExceptionHandler {
-    private static final String PROBLEM_TYPE_PREFIX = "/problems/";
     private static final String TRACE_ID_PROPERTY = "traceId";
+
+    private final ProblemDetailConfigurationProperties properties;
+
+    public GymExceptionHandler(ProblemDetailConfigurationProperties properties) {
+        this.properties = properties;
+    }
 
     @ExceptionHandler(AuthenticationException.class)
     public ProblemDetail handleAuthentication(AuthenticationException exception, WebRequest request) {
@@ -77,7 +83,7 @@ public class GymExceptionHandler extends ResponseEntityExceptionHandler {
             String detail,
             WebRequest request) {
         var problem = ProblemDetail.forStatus(status);
-        problem.setType(URI.create(PROBLEM_TYPE_PREFIX + type));
+        problem.setType(properties.typeBaseUri().resolve(type));
         problem.setTitle(title);
         problem.setDetail(detail);
         problem.setInstance(URI.create(((ServletWebRequest) request).getRequest().getRequestURI()));
