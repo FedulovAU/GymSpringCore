@@ -2,6 +2,7 @@ package gym.service;
 
 import gym.dto.request.Credentials;
 import gym.enums.Role;
+import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.service.exception.AuthenticationException;
@@ -14,10 +15,15 @@ import java.util.Optional;
 public class AuthenticationService {
     private final TraineeRepository traineeRepository;
     private final TrainerRepository trainerRepository;
+    private final GymMetrics gymMetrics;
 
-    public AuthenticationService(TraineeRepository traineeRepository, TrainerRepository trainerRepository) {
+    public AuthenticationService(
+            TraineeRepository traineeRepository,
+            TrainerRepository trainerRepository,
+            GymMetrics gymMetrics) {
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
+        this.gymMetrics = gymMetrics;
     }
 
     @Transactional(readOnly = true)
@@ -30,6 +36,7 @@ public class AuthenticationService {
     @Transactional(readOnly = true)
     public void requireValidCredentials(Credentials credentials, Role role) {
         if (!matchesCredentials(credentials, role)) {
+            gymMetrics.countAuthenticationFailure(role);
             throw new AuthenticationException("Invalid " + role.name().toLowerCase() + " credentials.");
         }
     }

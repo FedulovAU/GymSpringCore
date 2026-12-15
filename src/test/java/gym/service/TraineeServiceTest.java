@@ -14,6 +14,7 @@ import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
 import gym.enums.TrainingType;
 import gym.enums.Role;
+import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.UserRepository;
@@ -72,6 +73,8 @@ class TraineeServiceTest {
     @Mock
     private AuthenticationService authenticationService;
     @Mock
+    private GymMetrics gymMetrics;
+    @Mock
     private TraineeService service;
 
     @BeforeEach
@@ -83,7 +86,8 @@ class TraineeServiceTest {
                 usernameGenerator,
                 passwordGenerator,
                 authenticationService,
-                new GymMapper());
+                new GymMapper(),
+                gymMetrics);
     }
 
     private void reject(Credentials credentials, Role role) {
@@ -156,6 +160,7 @@ class TraineeServiceTest {
                 && t.getAddress().equals("1 Main St")));
         verify(usernameGenerator).generate("John", "Smith");
         verify(passwordGenerator).generate();
+        verify(gymMetrics).countRegistration(Role.TRAINEE);
     }
 
     @Test

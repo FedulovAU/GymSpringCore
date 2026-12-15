@@ -14,6 +14,7 @@ import gym.dto.response.Trainer;
 import gym.dto.response.TrainerRegistration;
 import gym.dto.response.Trainers;
 import gym.enums.Role;
+import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingTypeRepository;
@@ -75,6 +76,8 @@ class TrainerServiceTest {
     @Mock
     private AuthenticationService authenticationService;
     @Mock
+    private GymMetrics gymMetrics;
+    @Mock
     private TrainerService service;
 
     @BeforeEach
@@ -87,7 +90,8 @@ class TrainerServiceTest {
                 usernameGenerator,
                 passwordGenerator,
                 authenticationService,
-                new GymMapper());
+                new GymMapper(),
+                gymMetrics);
     }
 
     private void reject(Credentials credentials, Role role) {
@@ -162,6 +166,7 @@ class TrainerServiceTest {
         verify(trainingTypeRepository).findByType(TrainingType.CROSSFIT);
         verify(usernameGenerator).generate("Anna", "Lee");
         verify(passwordGenerator).generate();
+        verify(gymMetrics).countRegistration(Role.TRAINER);
         verify(crossfit).getTrainingType();
     }
 
@@ -172,6 +177,7 @@ class TrainerServiceTest {
         var request = new CreateTrainer("Anna", "Lee", TrainingType.CROSSFIT);
         assertThrows(ProfileNotFoundException.class, () -> service.createTrainer(request));
 
+        verifyNoInteractions(gymMetrics);
         verify(trainingTypeRepository).findByType(TrainingType.CROSSFIT);
         verifyNoInteractions(trainerRepository, usernameGenerator);
     }

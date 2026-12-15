@@ -10,6 +10,7 @@ import gym.dto.response.Trainer;
 import gym.dto.response.TrainerRegistration;
 import gym.dto.response.Trainers;
 import gym.enums.Role;
+import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingTypeRepository;
@@ -36,6 +37,7 @@ public class TrainerService {
     private final PasswordGenerator passwordGenerator;
     private final AuthenticationService authenticationService;
     private final GymMapper gymMapper;
+    private final GymMetrics gymMetrics;
 
     public TrainerService(
             TrainerRepository trainerRepository,
@@ -45,7 +47,8 @@ public class TrainerService {
             UsernameGenerator usernameGenerator,
             PasswordGenerator passwordGenerator,
             AuthenticationService authenticationService,
-            GymMapper gymMapper) {
+            GymMapper gymMapper,
+            GymMetrics gymMetrics) {
         this.trainerRepository = trainerRepository;
         this.traineeRepository = traineeRepository;
         this.trainingTypeRepository = trainingTypeRepository;
@@ -54,6 +57,7 @@ public class TrainerService {
         this.passwordGenerator = passwordGenerator;
         this.authenticationService = authenticationService;
         this.gymMapper = gymMapper;
+        this.gymMetrics = gymMetrics;
     }
 
     @Transactional
@@ -68,6 +72,7 @@ public class TrainerService {
         var trainerEntity = gymMapper.toTrainerEntity(request, usernameResult, specialization, password);
         trainerEntity = trainerRepository.save(trainerEntity);
 
+        gymMetrics.countRegistration(Role.TRAINER);
         log.info("createTrainer completed, trainerId={}.", trainerEntity.getId());
         return gymMapper.toTrainerRegistration(trainerEntity);
     }

@@ -18,6 +18,7 @@ import gym.repository.TrainingTypeRepository;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
+import io.micrometer.core.annotation.Timed;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -50,6 +51,7 @@ public class TrainingService {
         this.gymMapper = gymMapper;
     }
 
+    @Timed(value = "gym.training.scheduling", description = "Time taken to schedule a training.")
     @Transactional
     public Training addTraining(Credentials credentials, AddTraining request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);

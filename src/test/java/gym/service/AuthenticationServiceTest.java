@@ -2,6 +2,7 @@ package gym.service;
 
 import gym.dto.request.Credentials;
 import gym.enums.Role;
+import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.service.exception.AuthenticationException;
@@ -32,12 +33,14 @@ class AuthenticationServiceTest {
     private TraineeRepository traineeRepository;
     @Mock
     private TrainerRepository trainerRepository;
+    @Mock
+    private GymMetrics gymMetrics;
 
     private AuthenticationService service;
 
     @BeforeEach
     void setUp() {
-        service = new AuthenticationService(traineeRepository, trainerRepository);
+        service = new AuthenticationService(traineeRepository, trainerRepository, gymMetrics);
     }
 
     @Test
@@ -80,6 +83,7 @@ class AuthenticationServiceTest {
 
         assertDoesNotThrow(() -> service.requireValidCredentials(CREDENTIALS, Role.TRAINEE));
         verify(traineeRepository).findCredentials(USERNAME);
+        verifyNoInteractions(gymMetrics);
     }
 
     @Test
@@ -89,5 +93,6 @@ class AuthenticationServiceTest {
         assertThrows(AuthenticationException.class,
                 () -> service.requireValidCredentials(WRONG, Role.TRAINEE));
         verify(traineeRepository).findCredentials(USERNAME);
+        verify(gymMetrics).countAuthenticationFailure(Role.TRAINEE);
     }
 }

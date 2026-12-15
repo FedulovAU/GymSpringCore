@@ -111,6 +111,10 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `validation.password-min-length` | `10` | Shortest allowed password. |
 | `validation.password-max-length` | `64` | Longest allowed password. |
 | `problem-detail.type-base-uri` | `http://localhost:8080/problems/` | Base of the `type` URI in error responses. |
+| `spring.datasource.hikari.connection-timeout` | `5000` | How long to wait for a database connection, in milliseconds. |
+| `spring.jdbc.template.query-timeout` | `database-health.response-time-max` | Time limit for each health check query. |
+| `database-health.response-time-max` | `1s` | Slowest database response that still counts as healthy. Use whole seconds. |
+| `management.*` | see file | Which Actuator endpoints are exposed, how much detail they show, and support for `@Timed`. |
 | `hibernate.entity-package` | `gym.data` | Package scanned for entities. |
 | `hibernate.database-action` | `validate` | What Hibernate does with the schema on start. |
 | `hibernate.physical-naming-strategy` | snake case | How Hibernate maps entity and field names to tables and columns. |
@@ -121,6 +125,40 @@ Tomcat before it starts.
 
 `RequestValidationTest` doesn't read this file: it sets the same limits in code. If you change a
 `validation.*` value, change it in the test too.
+
+## Monitoring
+
+Spring Boot Actuator exposes these endpoints. They don't require credentials.
+
+| Endpoint | Contents |
+|---|---|
+| `/actuator/health` | Overall status and the result of each check. Returns `503` when any check is `DOWN`. |
+| `/actuator/metrics` | Names of all metrics. Add `/<name>` to see one. |
+| `/actuator/prometheus` | All metrics in the Prometheus format. |
+
+Custom health checks:
+
+| Check | `DOWN` when |
+|---|---|
+| `databaseTables` | A table the application needs is missing. |
+| `trainingTypes` | The `training_type` table has no rows. |
+| `databaseResponseTime` | A simple query takes longer than `database-health.response-time-max`. |
+
+When the database is unreachable, each database check waits for
+`spring.datasource.hikari.connection-timeout`, so the endpoint answers after about 20 seconds.
+
+Custom metrics, recorded while the application handles requests:
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `gym_registrations_total` | Counter | `role` | Registered trainees and trainers. |
+| `gym_authentication_failures_total` | Counter | `role` | Requests rejected because of invalid credentials. |
+| `gym_training_scheduling_seconds` | Timer | `class`, `method`, `exception` | Time taken to schedule a training. `exception` is `none` on success. |
+
+`gym_training_scheduling_seconds` is recorded by the `@Timed` annotation on `TrainingService.addTraining`. It appears
+after the first call.
+
+Counters start from zero when the application restarts.
 
 ## Logging
 
