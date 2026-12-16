@@ -1,7 +1,7 @@
 # Gym Spring Core
 
-A gym management application on Spring Boot and plain Hibernate (`SessionFactory`): trainees,
-trainers and trainings, stored in PostgreSQL.
+A gym management application on Spring Boot and Hibernate: trainees, trainers and trainings, stored in
+PostgreSQL. `UserRepository` uses Spring Data JPA; the other repositories use the Hibernate `SessionFactory`.
 
 ## Requirements
 
@@ -115,6 +115,7 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `spring.jdbc.template.query-timeout` | `database-health.response-time-max` | Time limit for each health check query. |
 | `database-health.response-time-max` | `1s` | Slowest database response that still counts as healthy. Use whole seconds. |
 | `management.*` | see file | Which Actuator endpoints are exposed, how much detail they show, and support for `@Timed`. |
+| `spring.jpa.open-in-view` | `false` | Keeps the Hibernate session inside the service transaction instead of the whole request. |
 | `hibernate.entity-package` | `gym.data` | Package scanned for entities. |
 | `hibernate.database-action` | `validate` | What Hibernate does with the schema on start. |
 | `hibernate.physical-naming-strategy` | snake case | How Hibernate maps entity and field names to tables and columns. |

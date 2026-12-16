@@ -12,6 +12,8 @@ spring:
   jdbc:
     template:
       query-timeout: ${database-health.response-time-max}
+  jpa:
+    open-in-view: false
 
 management:
   endpoints:
