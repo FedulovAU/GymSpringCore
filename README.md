@@ -1,8 +1,8 @@
 # Gym Spring Core
 
 A gym management application on Spring Boot and Hibernate: trainees, trainers and trainings, stored in
-PostgreSQL. `UserRepository` and `TraineeRepository` use Spring Data JPA; the other repositories use the
-Hibernate `SessionFactory`.
+PostgreSQL. `UserRepository`, `TraineeRepository` and `TrainerRepository` use Spring Data JPA; the other
+repositories use the Hibernate `SessionFactory`.
 
 ## Requirements
 
