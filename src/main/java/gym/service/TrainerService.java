@@ -64,7 +64,7 @@ public class TrainerService {
     public TrainerRegistration createTrainer(CreateTrainer request) {
         var notFoundMessage = "Training type '" + request.specialization() + "' not found.";
         TrainingTypeEntity specialization = trainingTypeRepository
-                .findByType(request.specialization())
+                .findByTrainingType(request.specialization())
                 .orElseThrow(() -> new ProfileNotFoundException(notFoundMessage));
 
         var usernameResult = usernameGenerator.generate(request.firstName(), request.lastName());
@@ -101,7 +101,7 @@ public class TrainerService {
         TrainerEntity trainer = getOwnedTrainer(credentials, id);
         Optional<TrainingTypeEntity> specialization = request.specialization() == null
                 ? Optional.empty()
-                : trainingTypeRepository.findByType(request.specialization());
+                : trainingTypeRepository.findByTrainingType(request.specialization());
 
         var updatedTrainer = gymMapper.toUpdatedTrainer(trainer, request, specialization);
         updatedTrainer = trainerRepository.save(updatedTrainer);

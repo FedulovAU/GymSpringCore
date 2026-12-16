@@ -144,7 +144,7 @@ class TrainerServiceTest {
         TrainingTypeEntity crossfit = mock(TrainingTypeEntity.class);
 
         when(crossfit.getTrainingType()).thenReturn(TrainingType.CROSSFIT);
-        when(trainingTypeRepository.findByType(TrainingType.CROSSFIT)).thenReturn(Optional.of(crossfit));
+        when(trainingTypeRepository.findByTrainingType(TrainingType.CROSSFIT)).thenReturn(Optional.of(crossfit));
         var usernameResult = new UsernameGenerationResult(USERNAME, USERNAME, 0);
         when(usernameGenerator.generate("Anna", "Lee")).thenReturn(usernameResult);
         when(passwordGenerator.generate()).thenReturn(PASSWORD);
@@ -163,7 +163,7 @@ class TrainerServiceTest {
                 && t.getUser().getPassword().equals(PASSWORD)
                 && t.getUser().isActive()
                 && t.getSpecialization() == crossfit));
-        verify(trainingTypeRepository).findByType(TrainingType.CROSSFIT);
+        verify(trainingTypeRepository).findByTrainingType(TrainingType.CROSSFIT);
         verify(usernameGenerator).generate("Anna", "Lee");
         verify(passwordGenerator).generate();
         verify(gymMetrics).countRegistration(Role.TRAINER);
@@ -172,13 +172,13 @@ class TrainerServiceTest {
 
     @Test
     void createTrainer_unknownSpecialization_throwsAndSavesNothing() {
-        when(trainingTypeRepository.findByType(TrainingType.CROSSFIT)).thenReturn(Optional.empty());
+        when(trainingTypeRepository.findByTrainingType(TrainingType.CROSSFIT)).thenReturn(Optional.empty());
 
         var request = new CreateTrainer("Anna", "Lee", TrainingType.CROSSFIT);
         assertThrows(ProfileNotFoundException.class, () -> service.createTrainer(request));
 
         verifyNoInteractions(gymMetrics);
-        verify(trainingTypeRepository).findByType(TrainingType.CROSSFIT);
+        verify(trainingTypeRepository).findByTrainingType(TrainingType.CROSSFIT);
         verifyNoInteractions(trainerRepository, usernameGenerator);
     }
 
@@ -268,7 +268,7 @@ class TrainerServiceTest {
 
         TrainingTypeEntity crossfit = mock(TrainingTypeEntity.class);
         when(crossfit.getTrainingType()).thenReturn(TrainingType.CROSSFIT);
-        when(trainingTypeRepository.findByType(TrainingType.CROSSFIT)).thenReturn(Optional.of(crossfit));
+        when(trainingTypeRepository.findByTrainingType(TrainingType.CROSSFIT)).thenReturn(Optional.of(crossfit));
 
         var request = new UpdateTrainer("Hanna", "Lee", TrainingType.CROSSFIT);
         Trainer result = service.updateTrainer(CREDENTIALS, ID, request);
@@ -277,7 +277,7 @@ class TrainerServiceTest {
         assertEquals(expectedTrainer, result);
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(ID);
-        verify(trainingTypeRepository).findByType(TrainingType.CROSSFIT);
+        verify(trainingTypeRepository).findByTrainingType(TrainingType.CROSSFIT);
         verify(crossfit).getTrainingType();
         verify(trainerRepository).save(argThat(t -> t != trainer
                 && t.getId().equals(ID)
