@@ -21,6 +21,7 @@ import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingRepository;
 import gym.repository.TrainingTypeRepository;
+import gym.repository.UserRepository;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.AuthenticationException;
 import gym.service.exception.ProfileNotFoundException;
@@ -43,6 +44,7 @@ import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -73,6 +75,8 @@ class TrainingServiceTest {
     @Mock
     private TrainingTypeRepository trainingTypeRepository;
     @Mock
+    private UserRepository userRepository;
+    @Mock
     private AuthenticationService authenticationService;
 
     @Mock
@@ -85,6 +89,7 @@ class TrainingServiceTest {
                 traineeRepository,
                 trainerRepository,
                 trainingTypeRepository,
+                userRepository,
                 authenticationService,
                 new GymMapper());
     }
@@ -165,11 +170,15 @@ class TrainingServiceTest {
                 && t.getTrainer() == trainer
                 && t.getTrainingType() == trainer.getSpecialization()
                 && t.getTrainingDurationMinutes() == ONE_HOUR));
-        verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
-        verify(traineeRepository).findById(TRAINEE_ID);
-        verify(trainerRepository).findById(TRAINER_ID);
-        verify(trainingRepository).findAllByTrainer(trainer);
-        verify(trainingRepository).findAllByTrainee(trainee);
+        var inOrder = inOrder(
+                authenticationService, userRepository, traineeRepository, trainerRepository, trainingRepository);
+        inOrder.verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        inOrder.verify(userRepository).lockByTrainerId(TRAINER_ID);
+        inOrder.verify(userRepository).lockByTraineeId(TRAINEE_ID);
+        inOrder.verify(traineeRepository).findById(TRAINEE_ID);
+        inOrder.verify(trainerRepository).findById(TRAINER_ID);
+        inOrder.verify(trainingRepository).findAllByTrainer(trainer);
+        inOrder.verify(trainingRepository).findAllByTrainee(trainee);
         verify(trainer.getSpecialization(), times(2)).getTrainingType();
     }
 
@@ -185,6 +194,8 @@ class TrainingServiceTest {
 
         verify(trainingRepository, never()).save(any());
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByTrainerId(TRAINER_ID);
+        verify(userRepository).lockByTraineeId(TRAINEE_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
@@ -204,6 +215,8 @@ class TrainingServiceTest {
 
         verify(trainingRepository, never()).save(any());
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByTrainerId(TRAINER_ID);
+        verify(userRepository).lockByTraineeId(TRAINEE_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
@@ -235,6 +248,8 @@ class TrainingServiceTest {
         assertEquals(expectedTraining, result);
         verify(trainingRepository).save(any());
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByTrainerId(TRAINER_ID);
+        verify(userRepository).lockByTraineeId(TRAINEE_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
@@ -250,6 +265,8 @@ class TrainingServiceTest {
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TRAINER_CREDENTIALS, request()));
 
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByTrainerId(TRAINER_ID);
+        verify(userRepository).lockByTraineeId(TRAINEE_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainer.getSpecialization(), never()).getTrainingType();
@@ -265,6 +282,8 @@ class TrainingServiceTest {
 
         verify(trainingRepository, never()).save(any());
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByTrainerId(TRAINER_ID);
+        verify(userRepository).lockByTraineeId(TRAINEE_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainer.getSpecialization(), never()).getTrainingType();
@@ -278,6 +297,8 @@ class TrainingServiceTest {
 
         verify(trainingRepository, never()).save(any());
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByTrainerId(TRAINER_ID);
+        verify(userRepository).lockByTraineeId(TRAINEE_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
     }
 
@@ -335,7 +356,7 @@ class TrainingServiceTest {
         assertThrows(AuthenticationException.class, () -> service.addTraining(TRAINER_CREDENTIALS, request()));
 
         verify(authenticationService).requireValidCredentials(TRAINER_CREDENTIALS, Role.TRAINER);
-        verifyNoInteractions(trainingRepository, traineeRepository, trainerRepository);
+        verifyNoInteractions(trainingRepository, traineeRepository, trainerRepository, userRepository);
     }
 
     @Test

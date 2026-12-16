@@ -15,6 +15,7 @@ import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingRepository;
 import gym.repository.TrainingTypeRepository;
+import gym.repository.UserRepository;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
@@ -33,6 +34,7 @@ public class TrainingService {
     private final TraineeRepository traineeRepository;
     private final TrainerRepository trainerRepository;
     private final TrainingTypeRepository trainingTypeRepository;
+    private final UserRepository userRepository;
     private final AuthenticationService authenticationService;
     private final GymMapper gymMapper;
 
@@ -41,12 +43,14 @@ public class TrainingService {
             TraineeRepository traineeRepository,
             TrainerRepository trainerRepository,
             TrainingTypeRepository trainingTypeRepository,
+            UserRepository userRepository,
             AuthenticationService authenticationService,
             GymMapper gymMapper) {
         this.trainingRepository = trainingRepository;
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
         this.trainingTypeRepository = trainingTypeRepository;
+        this.userRepository = userRepository;
         this.authenticationService = authenticationService;
         this.gymMapper = gymMapper;
     }
@@ -56,6 +60,8 @@ public class TrainingService {
     public Training addTraining(Credentials credentials, AddTraining request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
+        userRepository.lockByTrainerId(request.trainerId());
+        userRepository.lockByTraineeId(request.traineeId());
         TraineeEntity trainee = getActiveTrainee(request.traineeId());
         TrainerEntity trainer = getActiveTrainer(request.trainerId());
         if (!trainee.getTrainers().contains(trainer)) {

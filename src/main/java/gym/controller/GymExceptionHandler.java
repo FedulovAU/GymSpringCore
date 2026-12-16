@@ -4,7 +4,9 @@ import gym.configuration.ProblemDetailConfigurationProperties;
 import gym.service.exception.AuthenticationException;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.MessageSourceResolvable;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
@@ -22,6 +24,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import java.net.URI;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestControllerAdvice
 public class GymExceptionHandler extends ResponseEntityExceptionHandler {
     private static final String TRACE_ID_PROPERTY = "traceId";
@@ -49,6 +52,15 @@ public class GymExceptionHandler extends ResponseEntityExceptionHandler {
         var status = HttpStatus.CONFLICT;
         var title = "Training Cannot Be Scheduled";
         return problem(status, "training-cannot-be-scheduled", title, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException.class)
+    public ProblemDetail handleDataConflict(DataIntegrityViolationException exception, WebRequest request) {
+        var traceId = request.getAttribute(TraceIdInterceptor.TRACE_ID_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+        log.error("Data integrity violation, traceId={}.", traceId, exception);
+        var status = HttpStatus.CONFLICT;
+        var detail = "The request conflicts with another change. Please try again.";
+        return problem(status, "data-conflict", "Data Conflict", detail, request);
     }
 
     @Override

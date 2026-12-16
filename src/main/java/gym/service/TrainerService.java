@@ -21,6 +21,8 @@ import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
 import gym.service.mapper.GymMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,6 +62,7 @@ public class TrainerService {
         this.gymMetrics = gymMetrics;
     }
 
+    @Retryable(includes = DataIntegrityViolationException.class, maxRetries = 3, delay = 50, jitter = 25)
     @Transactional
     public TrainerRegistration createTrainer(CreateTrainer request) {
         var notFoundMessage = "Training type '" + request.specialization() + "' not found.";
@@ -86,6 +89,7 @@ public class TrainerService {
 
     @Transactional
     public void changePassword(Credentials credentials, Long id, ChangePassword request) {
+        userRepository.lockByUsername(credentials.username());
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
         TrainerEntity trainer = getOwnedTrainer(credentials, id);
@@ -98,6 +102,7 @@ public class TrainerService {
     public Trainer updateTrainer(Credentials credentials, Long id, UpdateTrainer request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
+        userRepository.lockByUsername(credentials.username());
         TrainerEntity trainer = getOwnedTrainer(credentials, id);
         Optional<TrainingTypeEntity> specialization = request.specialization() == null
                 ? Optional.empty()
@@ -114,6 +119,7 @@ public class TrainerService {
     public boolean switchActive(Credentials credentials, Long id) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINER);
 
+        userRepository.lockByUsername(credentials.username());
         TrainerEntity trainer = getOwnedTrainer(credentials, id);
         boolean isActive = !trainer.getUser().isActive();
         var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), isActive);

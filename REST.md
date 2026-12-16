@@ -41,7 +41,7 @@ Errors are returned as `application/problem+json`:
 | `400 Bad Request` | A path or query parameter is missing or malformed, or the body is not valid JSON or fails validation. `detail` lists all violations. |
 | `401 Unauthorized` | Wrong credentials, or the credentials belong to another profile. |
 | `404 Not Found` | The trainee, trainer or training type does not exist. |
-| `409 Conflict` | The training cannot be scheduled. |
+| `409 Conflict` | The training cannot be scheduled, or the request conflicts with another change. |
 
 ## Endpoints
 

@@ -20,6 +20,8 @@ import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
 import gym.service.mapper.GymMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -58,6 +60,7 @@ public class TraineeService {
         this.gymMetrics = gymMetrics;
     }
 
+    @Retryable(includes = DataIntegrityViolationException.class, maxRetries = 3, delay = 50, jitter = 25)
     @Transactional
     public TraineeRegistration createTrainee(CreateTrainee request) {
         var usernameResult = usernameGenerator.generate(request.firstName(), request.lastName());
@@ -79,6 +82,7 @@ public class TraineeService {
 
     @Transactional
     public void changePassword(Credentials credentials, Long id, ChangePassword request) {
+        userRepository.lockByUsername(credentials.username());
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
         TraineeEntity trainee = getOwnedTrainee(credentials, id);
@@ -91,6 +95,7 @@ public class TraineeService {
     public Trainee updateTrainee(Credentials credentials, Long id, UpdateTrainee request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
+        userRepository.lockByUsername(credentials.username());
         TraineeEntity trainee = getOwnedTrainee(credentials, id);
         var updatedTrainee = gymMapper.toUpdatedTrainee(trainee, request);
         updatedTrainee = traineeRepository.save(updatedTrainee);
@@ -103,6 +108,7 @@ public class TraineeService {
     public Trainee updateAssignedTrainers(Credentials credentials, Long id, UpdateAssignedTrainers request) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
+        userRepository.lockByUsername(credentials.username());
         TraineeEntity trainee = getOwnedTrainee(credentials, id);
         List<TrainerEntity> trainers = trainerRepository.findAllByIds(request.trainerIds());
         if (trainers.size() != request.trainerIds().size()) {
@@ -125,6 +131,7 @@ public class TraineeService {
     public boolean switchActive(Credentials credentials, Long id) {
         authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
 
+        userRepository.lockByUsername(credentials.username());
         TraineeEntity trainee = getOwnedTrainee(credentials, id);
         boolean isActive = !trainee.getUser().isActive();
         var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), isActive);
@@ -140,6 +147,7 @@ public class TraineeService {
             throw new AuthenticationException("Credentials do not belong to the trainee.");
         }
 
+        userRepository.lockByUsername(credentials.username());
         TraineeEntity trainee = traineeRepository.findByUsername(username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
         traineeRepository.delete(trainee);

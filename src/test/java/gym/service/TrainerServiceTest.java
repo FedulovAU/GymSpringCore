@@ -43,6 +43,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -217,8 +218,10 @@ class TrainerServiceTest {
         var request = new ChangePassword("newPassword1");
         service.changePassword(CREDENTIALS, ID, request);
 
-        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
-        verify(trainerRepository).findById(ID);
+        var inOrder = inOrder(authenticationService, userRepository, trainerRepository);
+        inOrder.verify(userRepository).lockByUsername(USERNAME);
+        inOrder.verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
+        inOrder.verify(trainerRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
                 && u.getPassword().equals("newPassword1")));
@@ -231,9 +234,10 @@ class TrainerServiceTest {
         var request = new ChangePassword("newPassword1");
         assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, OTHER_ID, request));
 
+        verify(userRepository).lockByUsername(USERNAME);
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(OTHER_ID);
-        verifyNoInteractions(userRepository);
+        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -243,9 +247,10 @@ class TrainerServiceTest {
         var request = new ChangePassword("newPassword1");
         assertThrows(ProfileNotFoundException.class, () -> service.changePassword(CREDENTIALS, ID, request));
 
+        verify(userRepository).lockByUsername(USERNAME);
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verify(trainerRepository).findById(ID);
-        verifyNoInteractions(userRepository);
+        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -255,9 +260,10 @@ class TrainerServiceTest {
         var request = new ChangePassword("newPassword1");
         assertThrows(AuthenticationException.class, () -> service.changePassword(CREDENTIALS, ID, request));
 
+        verify(userRepository).lockByUsername(USERNAME);
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
         verifyNoInteractions(trainerRepository);
-        verifyNoInteractions(userRepository);
+        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -275,8 +281,10 @@ class TrainerServiceTest {
 
         var expectedTrainer = new Trainer(ID, USERNAME, "Hanna", "Lee", TrainingType.CROSSFIT, List.of());
         assertEquals(expectedTrainer, result);
-        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
-        verify(trainerRepository).findById(ID);
+        var inOrder = inOrder(authenticationService, userRepository, trainerRepository);
+        inOrder.verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
+        inOrder.verify(userRepository).lockByUsername(USERNAME);
+        inOrder.verify(trainerRepository).findById(ID);
         verify(trainingTypeRepository).findByTrainingType(TrainingType.CROSSFIT);
         verify(crossfit).getTrainingType();
         verify(trainerRepository).save(argThat(t -> t != trainer
@@ -301,6 +309,7 @@ class TrainerServiceTest {
         assertEquals(expectedTrainer, result);
         verifyNoInteractions(trainingTypeRepository);
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByUsername(USERNAME);
         verify(trainerRepository).findById(ID);
         verify(trainerRepository).save(any());
         verify(specialization).getTrainingType();
@@ -316,6 +325,7 @@ class TrainerServiceTest {
 
         assertEquals("Anna", otherTrainer.getUser().getFirstName());
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByUsername(USERNAME);
         verify(trainerRepository).findById(OTHER_ID);
         verifyNoInteractions(trainingTypeRepository);
         verify(trainerRepository, never()).save(any());
@@ -328,6 +338,7 @@ class TrainerServiceTest {
         var request = new UpdateTrainer("Hanna", "Lee", null);
         assertThrows(ProfileNotFoundException.class, () -> service.updateTrainer(CREDENTIALS, ID, request));
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByUsername(USERNAME);
         verify(trainerRepository).findById(ID);
     }
 
@@ -352,8 +363,10 @@ class TrainerServiceTest {
 
         assertFalse(isActive);
         assertTrue(trainer.getUser().isActive());
-        verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
-        verify(trainerRepository).findById(ID);
+        var inOrder = inOrder(authenticationService, userRepository, trainerRepository);
+        inOrder.verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
+        inOrder.verify(userRepository).lockByUsername(USERNAME);
+        inOrder.verify(trainerRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
                 && !u.isActive()));
@@ -368,8 +381,9 @@ class TrainerServiceTest {
 
         assertTrue(otherTrainer.getUser().isActive());
         verify(authenticationService).requireValidCredentials(CREDENTIALS, Role.TRAINER);
+        verify(userRepository).lockByUsername(USERNAME);
         verify(trainerRepository).findById(OTHER_ID);
-        verifyNoInteractions(userRepository);
+        verify(userRepository, never()).save(any());
     }
 
     @Test
