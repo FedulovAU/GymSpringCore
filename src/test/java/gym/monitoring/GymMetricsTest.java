@@ -28,10 +28,9 @@ class GymMetricsTest {
     }
 
     @Test
-    void countAuthenticationFailure_trainer_incrementsOnlyTrainerCounter() {
-        gymMetrics.countAuthenticationFailure(Role.TRAINER);
+    void countAuthenticationFailure_rejectedLogin_incrementsCounter() {
+        gymMetrics.countAuthenticationFailure();
 
-        assertEquals(1, meterRegistry.get("gym.authentication.failures").tag("role", "trainer").counter().count());
-        assertEquals(0, meterRegistry.get("gym.authentication.failures").tag("role", "trainee").counter().count());
+        assertEquals(1, meterRegistry.get("gym.authentication.failures").counter().count());
     }
 }

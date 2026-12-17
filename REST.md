@@ -5,16 +5,41 @@ All examples use `http://localhost:8080`.
 
 ## Authentication
 
-Every call except registration needs the caller's credentials in two headers:
+Log in with a username and password to get an access token:
 
-| Header | Value |
-|---|---|
-| `X-Username` | Username, e.g. `John_Smith` |
-| `X-Password` | Password, e.g. `u1eg#UEoOe` |
+```bash
+curl -i -X POST http://localhost:8080/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username": "John_Smith", "password": "u1eg#UEoOe"}'
+```
 
-`/trainees/**` and `GET /trainings/training-types` calls need trainee credentials;
-`/trainers/**` and `POST /trainings` calls need trainer credentials. Calls that change a profile also
-check that the credentials belong to that profile.
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiJ9...",
+  "tokenType": "Bearer",
+  "expiresIn": 900
+}
+```
+
+`expiresIn` is the token lifetime in seconds. Every call except login and registration needs the token in the
+`Authorization` header. The examples below read it from the `TOKEN` variable:
+
+```bash
+TOKEN=eyJhbGciOiJIUzI1NiJ9...
+```
+
+`/trainees/**` and `GET /trainings/training-types` calls need a trainee token; `/trainers/**` and
+`POST /trainings` calls need a trainer token. Calls that change a profile also check that the token belongs to
+the user of that profile.
+
+A token stops working when it expires, and immediately when its user is deactivated or deleted or changes the
+password. After a password change, log in again.
+
+After `security.max-failed-attempts` wrong passwords, each within `security.attempt-window` of the previous one,
+the user cannot log in for `security.lock-duration`. Login returns the same `401` for a wrong username, a wrong
+password, a locked user and an inactive user.
+
+The seed users and their passwords are listed in [README.md](README.md#seed-users).
 
 ## Tracing
 
@@ -28,25 +53,28 @@ Errors are returned as `application/problem+json`:
 
 ```json
 {
-  "type": "about:blank",
-  "title": "Unauthorized",
+  "type": "http://localhost:8080/problems/authentication-required",
+  "title": "Authentication Required",
   "status": 401,
-  "detail": "Invalid trainee credentials.",
-  "instance": "/trainees"
+  "detail": "A valid access token is required.",
+  "instance": "/trainees",
+  "traceId": "5130ce0d-9d30-47c3-9296-312f816c8792"
 }
 ```
 
 | Status | When |
 |---|---|
-| `400 Bad Request` | A path or query parameter is missing or malformed, or the body is not valid JSON or fails validation. `detail` lists all violations. |
-| `401 Unauthorized` | Wrong credentials, or the credentials belong to another profile. |
+| `400 Bad Request` | A path or query parameter is missing or malformed, or the body is not valid JSON or fails validation. `detail` lists all violations. Also returned when the current password is incorrect. |
+| `401 Unauthorized` | The token is missing, invalid, expired or revoked, or the login was rejected. |
+| `403 Forbidden` | The token has the wrong role, or belongs to another profile. |
 | `404 Not Found` | The trainee, trainer or training type does not exist. |
 | `409 Conflict` | The training cannot be scheduled, or a trainee or trainer cannot be registered because of simultaneous registrations with the same name. |
 
 ## Endpoints
 
-| Method | Path | Credentials | Description |
+| Method | Path | Token | Description |
 |---|---|---|---|
+| `POST` | `/auth/login` | none | [Log in](#authentication) |
 | `POST` | `/trainees` | none | [Register a trainee](#register-a-trainee) |
 | `GET` | `/trainees?username=` | trainee | [Get a trainee profile](#get-a-trainee-profile) |
 | `PUT` | `/trainees/{id}` | trainee | [Update a trainee profile](#update-a-trainee-profile) |
@@ -62,7 +90,6 @@ Errors are returned as `application/problem+json`:
 | `PATCH` | `/trainers/{id}/switch-active` | trainer | [Activate or deactivate a trainer](#activate-or-deactivate-a-trainer) |
 | `GET` | `/trainers/not-assigned?traineeUsername=` | trainer | [Find trainers not assigned to a trainee](#find-trainers-not-assigned-to-a-trainee) |
 | `POST` | `/trainers/trainings` | trainer | [Find trainer trainings](#find-trainer-trainings) |
-| `GET` | `/trainers/training-types` | trainer | [List training types](#list-training-types) |
 | `POST` | `/trainings` | trainer | [Add a training](#add-a-training) |
 | `GET` | `/trainings/training-types` | trainee | [List training types](#list-training-types) |
 
@@ -72,9 +99,10 @@ Errors are returned as `application/problem+json`:
 
 `POST /trainees` → `201 Created`
 
-Creates a trainee and returns the profile with the generated credentials. The username is
-`FirstName_LastName`, with a numeric suffix if it is taken (`John_Smith_1`). The password is
-10 random letters and digits.
+Creates a trainee and returns the profile. The username is
+`FirstName_LastName`, with a numeric suffix if it is taken (`John_Smith_1`).
+A random password is generated, but only its hash is stored and the response does not contain it,
+so a newly registered user cannot log in yet.
 
 | Field | Rules |
 |---|---|
@@ -90,19 +118,13 @@ curl -i -X POST http://localhost:8080/trainees \
 
 ```json
 {
-  "trainee": {
-    "id": 5,
-    "username": "Emily_Carter",
-    "firstName": "Emily",
-    "lastName": "Carter",
-    "dateOfBirth": "1999-04-12",
-    "address": "9 Maple St",
-    "trainers": []
-  },
-  "credentials": {
-    "username": "Emily_Carter",
-    "password": "x7Kp2QmLz9"
-  }
+  "id": 5,
+  "username": "Emily_Carter",
+  "firstName": "Emily",
+  "lastName": "Carter",
+  "dateOfBirth": "1999-04-12",
+  "address": "9 Maple St",
+  "trainers": []
 }
 ```
 
@@ -110,11 +132,11 @@ curl -i -X POST http://localhost:8080/trainees \
 
 `GET /trainees?username={username}` → `200 OK`
 
-Returns the trainee with the assigned trainers. Any valid trainee credentials work.
+Returns the trainee with the assigned trainers. Any trainee token works.
 
 ```bash
 curl -i "http://localhost:8080/trainees?username=John_Smith" \
-  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe"
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ```json
@@ -126,11 +148,11 @@ curl -i "http://localhost:8080/trainees?username=John_Smith" \
   "dateOfBirth": "1990-05-17",
   "address": "12 Oak St",
   "trainers": [
-    {"id": 1, "username": "Anna_Lee", "firstName": "Anna", "lastName": "Lee",
+    {"id": 2, "username": "Anna_Lee", "firstName": "Anna", "lastName": "Lee",
      "specialization": "CROSSFIT", "trainees": null},
-    {"id": 2, "username": "Mark_Brown", "firstName": "Mark", "lastName": "Brown",
+    {"id": 1, "username": "Mark_Brown", "firstName": "Mark", "lastName": "Brown",
      "specialization": "BODY_BUILDING", "trainees": null},
-    {"id": 4, "username": "Leo_Stone", "firstName": "Leo", "lastName": "Stone",
+    {"id": 3, "username": "Leo_Stone", "firstName": "Leo", "lastName": "Stone",
      "specialization": "FITNESS", "trainees": null}
   ]
 }
@@ -140,14 +162,14 @@ curl -i "http://localhost:8080/trainees?username=John_Smith" \
 
 `PUT /trainees/{id}` → `200 OK`
 
-Updates the trainee with this id; the credentials must belong to it. `firstName` and
+Updates the trainee with this id; the token must belong to its user. `firstName` and
 `lastName` are required, letters only. `dateOfBirth` and `address` keep their old values when
 omitted. `address` must not be blank when present. The username does not change. Returns the updated profile, as in
 [Get a trainee profile](#get-a-trainee-profile).
 
 ```bash
 curl -i -X PUT http://localhost:8080/trainees/1 \
-  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"firstName": "John", "lastName": "Smith", "address": "14 Oak St"}'
 ```
@@ -156,28 +178,29 @@ curl -i -X PUT http://localhost:8080/trainees/1 \
 
 `DELETE /trainees?username={username}` → `204 No Content`, empty body
 
-Deletes the trainee, its trainings and trainer assignments. The credentials must belong to that
+Deletes the trainee, its trainings and trainer assignments. The token must belong to that
 trainee.
 
 ```bash
 curl -i -X DELETE "http://localhost:8080/trainees?username=Kate_Green" \
-  -H "X-Username: Kate_Green" -H "X-Password: 0AoH%s1VFo"
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ### Change a trainee password
 
 `PATCH /trainees/{id}/password` → `200 OK`, empty body
 
-Sets a new password for the trainee with this id; the credentials must belong to it.
+Sets a new password for the trainee with this id; the token must belong to its user.
+`currentPassword` must be the current password.
 `newPassword` must be between `validation.password-min-length` and `validation.password-max-length` characters long,
 must contain an uppercase letter, a lowercase letter, a digit and a special character,
 and must differ from the old password.
 
 ```bash
 curl -i -X PATCH http://localhost:8080/trainees/1/password \
-  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"newPassword": "NewSecret123!"}'
+  -d '{"currentPassword": "u1eg#UEoOe", "newPassword": "NewSecret123!"}'
 ```
 
 ### Update assigned trainers
@@ -185,22 +208,22 @@ curl -i -X PATCH http://localhost:8080/trainees/1/password \
 `PATCH /trainees/{id}/trainers` → `200 OK`
 
 Replaces the trainers assigned to the trainee with this id with `trainerIds`; the
-credentials must belong to the trainee. An empty list removes all trainers. Each trainer id must be
+token must belong to the trainee. An empty list removes all trainers. Each trainer id must be
 not null and positive. Returns `404` if a
 trainer id does not exist. Returns the new list of trainers.
 
 ```bash
 curl -i -X PATCH http://localhost:8080/trainees/4/trainers \
-  -H "X-Username: Kate_Green" -H "X-Password: 0AoH%s1VFo" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"trainerIds": [1, 3]}'
+  -d '{"trainerIds": [2, 4]}'
 ```
 
 ```json
 [
-  {"id": 1, "username": "Anna_Lee", "firstName": "Anna", "lastName": "Lee",
+  {"id": 2, "username": "Anna_Lee", "firstName": "Anna", "lastName": "Lee",
    "specialization": "CROSSFIT", "trainees": null},
-  {"id": 3, "username": "Sara_Connor", "firstName": "Sara", "lastName": "Connor",
+  {"id": 4, "username": "Sara_Connor", "firstName": "Sara", "lastName": "Connor",
    "specialization": "FITNESS", "trainees": null}
 ]
 ```
@@ -209,12 +232,12 @@ curl -i -X PATCH http://localhost:8080/trainees/4/trainers \
 
 `PATCH /trainees/{id}/switch-active` → `200 OK`, empty body
 
-Toggles the active flag of the trainee with this id; the credentials must belong to it. An
+Toggles the active flag of the trainee with this id; the token must belong to its user. An
 inactive trainee cannot get new trainings.
 
 ```bash
 curl -i -X PATCH http://localhost:8080/trainees/1/switch-active \
-  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe"
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ### Find trainee trainings
@@ -233,7 +256,7 @@ result.
 
 ```bash
 curl -i -X POST http://localhost:8080/trainees/trainings \
-  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"traineeUsername": "John_Smith", "fromDate": "2026-12-01", "toDate": "2026-12-31", "trainerName": "Anna"}'
 ```
@@ -241,10 +264,10 @@ curl -i -X POST http://localhost:8080/trainees/trainings \
 ```json
 [
   {
-    "id": 1,
+    "id": 3,
     "trainee": {"id": 1, "username": "John_Smith", "firstName": "John", "lastName": "Smith",
                 "dateOfBirth": "1990-05-17", "address": "12 Oak St", "trainers": null},
-    "trainer": {"id": 1, "username": "Anna_Lee", "firstName": "Anna", "lastName": "Lee",
+    "trainer": {"id": 2, "username": "Anna_Lee", "firstName": "Anna", "lastName": "Lee",
                 "specialization": "CROSSFIT", "trainees": null},
     "trainingName": "Morning WOD",
     "trainingType": "CROSSFIT",
@@ -260,9 +283,8 @@ curl -i -X POST http://localhost:8080/trainees/trainings \
 
 `POST /trainers` → `201 Created`
 
-Creates a trainer and returns the profile with the generated credentials. Usernames and
-passwords are generated as for trainees. `firstName` and `lastName` are required, letters only;
-`specialization` is required.
+Creates a trainer and returns the profile. The username and password are generated as for trainees.
+`firstName` and `lastName` are required, letters only; `specialization` is required.
 
 ```bash
 curl -i -X POST http://localhost:8080/trainers \
@@ -272,18 +294,12 @@ curl -i -X POST http://localhost:8080/trainers \
 
 ```json
 {
-  "trainer": {
-    "id": 5,
-    "username": "Ryan_Walker",
-    "firstName": "Ryan",
-    "lastName": "Walker",
-    "specialization": "CROSSFIT",
-    "trainees": []
-  },
-  "credentials": {
-    "username": "Ryan_Walker",
-    "password": "Rt5bN8wQe2"
-  }
+  "id": 5,
+  "username": "Ryan_Walker",
+  "firstName": "Ryan",
+  "lastName": "Walker",
+  "specialization": "CROSSFIT",
+  "trainees": []
 }
 ```
 
@@ -291,16 +307,16 @@ curl -i -X POST http://localhost:8080/trainers \
 
 `GET /trainers?username={username}` → `200 OK`
 
-Returns the trainer with the trainees assigned to it. Any valid trainer credentials work.
+Returns the trainer with the trainees assigned to it. Any trainer token works.
 
 ```bash
 curl -i "http://localhost:8080/trainers?username=Sara_Connor" \
-  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5n=SLq"
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ```json
 {
-  "id": 3,
+  "id": 4,
   "username": "Sara_Connor",
   "firstName": "Sara",
   "lastName": "Connor",
@@ -318,14 +334,14 @@ curl -i "http://localhost:8080/trainers?username=Sara_Connor" \
 
 `PUT /trainers/{id}` → `200 OK`
 
-Updates the trainer with this id; the credentials must belong to it. `firstName` and
+Updates the trainer with this id; the token must belong to its user. `firstName` and
 `lastName` are required, letters only. `specialization` keeps its old value when omitted.
 The username does not change. Returns the updated profile, as in
 [Get a trainer profile](#get-a-trainer-profile).
 
 ```bash
-curl -i -X PUT http://localhost:8080/trainers/3 \
-  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5n=SLq" \
+curl -i -X PUT http://localhost:8080/trainers/4 \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"firstName": "Sarah", "lastName": "Connor", "specialization": "CROSSFIT"}'
 ```
@@ -334,26 +350,26 @@ curl -i -X PUT http://localhost:8080/trainers/3 \
 
 `PATCH /trainers/{id}/password` → `200 OK`, empty body
 
-Same as [Change a trainee password](#change-a-trainee-password), with trainer credentials and
+Same as [Change a trainee password](#change-a-trainee-password), with a trainer token and
 the trainer id in the path.
 
 ```bash
-curl -i -X PATCH http://localhost:8080/trainers/1/password \
-  -H "X-Username: Anna_Lee" -H "X-Password: afJ8UpZ*uZ" \
+curl -i -X PATCH http://localhost:8080/trainers/2/password \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"newPassword": "NewSecret123!"}'
+  -d '{"currentPassword": "afJ8UpZ*uZ", "newPassword": "NewSecret123!"}'
 ```
 
 ### Activate or deactivate a trainer
 
 `PATCH /trainers/{id}/switch-active` → `200 OK`, empty body
 
-Toggles the active flag of the trainer with this id; the credentials must belong to it. An
+Toggles the active flag of the trainer with this id; the token must belong to its user. An
 inactive trainer cannot get new trainings and is not listed as available.
 
 ```bash
-curl -i -X PATCH http://localhost:8080/trainers/4/switch-active \
-  -H "X-Username: Leo_Stone" -H "X-Password: Qm7t+v2XpL"
+curl -i -X PATCH http://localhost:8080/trainers/3/switch-active \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ### Find trainers not assigned to a trainee
@@ -365,14 +381,14 @@ does not exist.
 
 ```bash
 curl -i "http://localhost:8080/trainers/not-assigned?traineeUsername=Kate_Green" \
-  -H "X-Username: Anna_Lee" -H "X-Password: afJ8UpZ*uZ"
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ```json
 [
-  {"id": 1, "username": "Anna_Lee", "firstName": "Anna", "lastName": "Lee",
+  {"id": 2, "username": "Anna_Lee", "firstName": "Anna", "lastName": "Lee",
    "specialization": "CROSSFIT", "trainees": null},
-  {"id": 2, "username": "Mark_Brown", "firstName": "Mark", "lastName": "Brown",
+  {"id": 1, "username": "Mark_Brown", "firstName": "Mark", "lastName": "Brown",
    "specialization": "BODY_BUILDING", "trainees": null}
 ]
 ```
@@ -392,7 +408,7 @@ Returns the trainings of a trainer, in the same format as
 
 ```bash
 curl -i -X POST http://localhost:8080/trainers/trainings \
-  -H "X-Username: Sara_Connor" -H "X-Password: Jb0k5n=SLq" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
   -d '{"trainerUsername": "Sara_Connor", "fromDate": "2026-12-01", "toDate": "2026-12-02"}'
 ```
@@ -400,10 +416,10 @@ curl -i -X POST http://localhost:8080/trainers/trainings \
 ```json
 [
   {
-    "id": 5,
+    "id": 6,
     "trainee": {"id": 4, "username": "Kate_Green", "firstName": "Kate", "lastName": "Green",
                 "dateOfBirth": "2001-07-21", "address": "3 Birch Ln", "trainers": null},
-    "trainer": {"id": 3, "username": "Sara_Connor", "firstName": "Sara", "lastName": "Connor",
+    "trainer": {"id": 4, "username": "Sara_Connor", "firstName": "Sara", "lastName": "Connor",
                 "specialization": "FITNESS", "trainees": null},
     "trainingName": "Cardio",
     "trainingType": "FITNESS",
@@ -419,7 +435,7 @@ curl -i -X POST http://localhost:8080/trainers/trainings \
 
 `POST /trainings` → `200 OK`, empty body
 
-Schedules a training. Needs trainer credentials. The training type is the trainer's
+Schedules a training. Needs a trainer token. The training type is the trainer's
 specialization.
 
 | Field | Rules |
@@ -434,18 +450,18 @@ or either of them already has a training at an overlapping time.
 
 ```bash
 curl -i -X POST http://localhost:8080/trainings \
-  -H "X-Username: Leo_Stone" -H "X-Password: Qm7t+v2XpL" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"traineeId": 1, "trainerId": 4, "trainingName": "Evening run", "trainingDate": "2026-12-20T18:00:00", "trainingDurationMinutes": 45}'
+  -d '{"traineeId": 1, "trainerId": 3, "trainingName": "Evening run", "trainingDate": "2026-12-20T18:00:00", "trainingDurationMinutes": 45}'
 ```
 
 Example of a validation error:
 
 ```bash
 curl -i -X POST http://localhost:8080/trainings \
-  -H "X-Username: Leo_Stone" -H "X-Password: Qm7t+v2XpL" \
+  -H "Authorization: Bearer $TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"traineeId": 1, "trainerId": 4, "trainingName": "", "trainingDate": "2026-12-20T18:00:00", "trainingDurationMinutes": 5}'
+  -d '{"traineeId": 1, "trainerId": 3, "trainingName": "", "trainingDate": "2026-12-20T18:00:00", "trainingDurationMinutes": 5}'
 ```
 
 ```json
@@ -460,12 +476,11 @@ curl -i -X POST http://localhost:8080/trainings \
 
 ### List training types
 
-`GET /trainings/training-types` with trainee credentials, or `GET /trainers/training-types` with
-trainer credentials → `200 OK`
+`GET /trainings/training-types` → `200 OK`
 
 ```bash
 curl -i http://localhost:8080/trainings/training-types \
-  -H "X-Username: John_Smith" -H "X-Password: u1eg#UEoOe"
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ```json

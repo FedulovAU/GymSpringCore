@@ -2,7 +2,6 @@ package gym.repository;
 
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
-import gym.dto.request.Credentials;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
@@ -10,13 +9,6 @@ import java.util.List;
 import java.util.Optional;
 
 public interface TraineeRepository extends JpaRepository<TraineeEntity, Long> {
-
-    @Query("""
-            select new gym.dto.request.Credentials(u.username, u.password)
-            from TraineeEntity t join t.user u
-            where u.username = :username and u.isActive = true
-            """)
-    Optional<Credentials> findCredentials(String username);
 
     @Query("select t from TraineeEntity t join fetch t.user u where u.username = :username")
     Optional<TraineeEntity> findByUsername(String username);

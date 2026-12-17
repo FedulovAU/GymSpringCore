@@ -6,37 +6,28 @@ import gym.data.TrainingEntity;
 import gym.data.TrainingTypeEntity;
 import gym.data.UserEntity;
 import gym.dto.request.AddTraining;
-import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.CreateTrainer;
-import gym.dto.request.Credentials;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainee;
-import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
-import gym.dto.response.TrainerRegistration;
 import gym.dto.response.Trainers;
 import gym.dto.response.Training;
 import gym.dto.response.TrainingTypeReference;
 import gym.dto.response.TrainingTypes;
 import gym.dto.response.Trainings;
+import gym.enums.Role;
+import gym.security.GymUserDetails;
 import gym.service.helper.UsernameGenerator;
 import org.springframework.stereotype.Component;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 @Component
 public class GymMapper {
-    public TraineeRegistration toTraineeRegistration(TraineeEntity trainee) {
-        return new TraineeRegistration(toTrainee(trainee), toCredentials(trainee.getUser()));
-    }
-
-    public TrainerRegistration toTrainerRegistration(TrainerEntity trainer) {
-        return new TrainerRegistration(toTrainer(trainer), toCredentials(trainer.getUser()));
-    }
-
     public TrainingTypeReference toTrainingTypeReference(TrainingTypeEntity trainingType) {
         return new TrainingTypeReference(trainingType.getId(), trainingType.getTrainingType());
     }
@@ -93,10 +84,6 @@ public class GymMapper {
                 trainees);
     }
 
-    private static Credentials toCredentials(UserEntity user) {
-        return new Credentials(user.getUsername(), user.getPassword());
-    }
-
     public Training toTraining(TrainingEntity training) {
         return new Training(
                 training.getId(),
@@ -119,16 +106,51 @@ public class GymMapper {
         return training;
     }
 
-    public UserEntity toUpdatedUser(UserEntity user, ChangePassword request) {
+    public UserEntity toUpdatedUser(UserEntity user, String passwordHash) {
         var updatedUser = copyUser(user);
-        updatedUser.setPassword(request.newPassword());
+        updatedUser.setPassword(passwordHash);
+        updatedUser.setTokenVersion(user.getTokenVersion() + 1);
         return updatedUser;
     }
 
     public UserEntity toUpdatedUser(UserEntity user, boolean isActive) {
         var updatedUser = copyUser(user);
         updatedUser.setActive(isActive);
+        updatedUser.setTokenVersion(user.getTokenVersion() + 1);
         return updatedUser;
+    }
+
+    public UserEntity toUserWithFailedAttempts(UserEntity user, int failedAttempts, Instant lastFailedAt) {
+        var updatedUser = copyUser(user);
+        updatedUser.setFailedAttempts(failedAttempts);
+        updatedUser.setLastFailedAt(lastFailedAt);
+        updatedUser.setLockedUntil(null);
+        return updatedUser;
+    }
+
+    public UserEntity toLockedUser(UserEntity user, Instant lastFailedAt, Instant lockedUntil) {
+        var updatedUser = copyUser(user);
+        updatedUser.setFailedAttempts(0);
+        updatedUser.setLastFailedAt(lastFailedAt);
+        updatedUser.setLockedUntil(lockedUntil);
+        return updatedUser;
+    }
+
+    public UserEntity toUserWithoutFailedAttempts(UserEntity user) {
+        return toUserWithFailedAttempts(user, 0, null);
+    }
+
+    public GymUserDetails toUserDetails(UserEntity user) {
+        var lockedUntil = user.getLockedUntil();
+        boolean isLocked = lockedUntil != null && lockedUntil.isAfter(Instant.now());
+        return new GymUserDetails(
+                user.getId(),
+                user.getUsername(),
+                user.getPassword(),
+                user.getRole(),
+                user.getTokenVersion(),
+                user.isActive(),
+                isLocked);
     }
 
     public TraineeEntity toUpdatedTrainee(TraineeEntity trainee, UpdateTrainee request) {
@@ -171,19 +193,25 @@ public class GymMapper {
         copy.setUsername(user.getUsername());
         copy.setBaseUsername(user.getBaseUsername());
         copy.setUsernameSuffix(user.getUsernameSuffix());
+        copy.setRole(user.getRole());
+        copy.setTokenVersion(user.getTokenVersion());
+        copy.setFailedAttempts(user.getFailedAttempts());
+        copy.setLastFailedAt(user.getLastFailedAt());
+        copy.setLockedUntil(user.getLockedUntil());
         return copy;
     }
 
     public TraineeEntity toTraineeEntity(
             CreateTrainee request,
             UsernameGenerator.UsernameGenerationResult username,
-            String password) {
+            String passwordHash) {
         var user = new UserEntity();
 
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
-        user.setPassword(password);
+        user.setPassword(passwordHash);
         user.setActive(true);
+        user.setRole(Role.TRAINEE);
 
         user.setUsername(username.username());
         user.setBaseUsername(username.baseUsername());
@@ -201,13 +229,14 @@ public class GymMapper {
             CreateTrainer request,
             UsernameGenerator.UsernameGenerationResult username,
             TrainingTypeEntity specialization,
-            String password) {
+            String passwordHash) {
         var user = new UserEntity();
 
         user.setFirstName(request.firstName());
         user.setLastName(request.lastName());
-        user.setPassword(password);
+        user.setPassword(passwordHash);
         user.setActive(true);
+        user.setRole(Role.TRAINER);
 
         user.setUsername(username.username());
         user.setBaseUsername(username.baseUsername());

@@ -2,13 +2,12 @@ package gym.controller;
 
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
-import gym.dto.request.Credentials;
 import gym.dto.request.TraineeTrainingsFilter;
 import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
-import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainings;
+import gym.security.CurrentUserId;
 import gym.service.TraineeService;
 import gym.service.TrainingService;
 import gym.service.exception.ProfileNotFoundException;
@@ -39,61 +38,59 @@ public class TraineeController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public TraineeRegistration create(@Valid @RequestBody CreateTrainee request) {
+    public Trainee create(@Valid @RequestBody CreateTrainee request) {
         return traineeService.createTrainee(request);
     }
 
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
-    public Trainee getProfile(Credentials credentials, @RequestParam String username) {
-        return traineeService.findByUsername(credentials, username)
+    public Trainee getProfile(@RequestParam String username) {
+        return traineeService.findByUsername(username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
     }
 
     @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public Trainee update(
-            Credentials credentials,
+            @CurrentUserId long userId,
             @PathVariable long id,
             @Valid @RequestBody UpdateTrainee request) {
-        return traineeService.updateTrainee(credentials, id, request);
+        return traineeService.updateTrainee(userId, id, request);
     }
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(Credentials credentials, @RequestParam String username) {
-        traineeService.deleteProfile(credentials, username);
+    public void delete(@CurrentUserId long userId, @RequestParam String username) {
+        traineeService.deleteProfile(userId, username);
     }
 
     @PatchMapping("/{id}/password")
     @ResponseStatus(HttpStatus.OK)
     public void changePassword(
-            Credentials credentials,
+            @CurrentUserId long userId,
             @PathVariable long id,
             @Valid @RequestBody ChangePassword request) {
-        traineeService.changePassword(credentials, id, request);
+        traineeService.changePassword(userId, id, request);
     }
 
     @PatchMapping("/{id}/trainers")
     @ResponseStatus(HttpStatus.OK)
     public Trainee updateAssignedTrainers(
-            Credentials credentials,
+            @CurrentUserId long userId,
             @PathVariable long id,
             @Valid @RequestBody UpdateAssignedTrainers request) {
-        return traineeService.updateAssignedTrainers(credentials, id, request);
+        return traineeService.updateAssignedTrainers(userId, id, request);
     }
 
     @PatchMapping("/{id}/switch-active")
     @ResponseStatus(HttpStatus.OK)
-    public void switchActive(Credentials credentials, @PathVariable long id) {
-        traineeService.switchActive(credentials, id);
+    public void switchActive(@CurrentUserId long userId, @PathVariable long id) {
+        traineeService.switchActive(userId, id);
     }
 
     @PostMapping("/trainings")
     @ResponseStatus(HttpStatus.OK)
-    public Trainings getTrainings(
-            Credentials credentials,
-            @Valid @RequestBody TraineeTrainingsFilter filter) {
-        return trainingService.getTraineeTrainings(credentials, filter);
+    public Trainings getTrainings(@Valid @RequestBody TraineeTrainingsFilter filter) {
+        return trainingService.getTraineeTrainings(filter);
     }
 }

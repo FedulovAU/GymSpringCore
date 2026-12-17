@@ -1,10 +1,13 @@
 package gym.controller;
 
 import gym.configuration.ProblemDetailConfigurationProperties;
-import gym.service.exception.AuthenticationException;
+import gym.filters.TraceIdFilter;
+import gym.service.exception.AuthenticationRequiredException;
 import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.CannotRegisterTrainerException;
 import gym.service.exception.CannotScheduleTrainingException;
+import gym.service.exception.IncorrectCurrentPasswordException;
+import gym.service.exception.InvalidCredentialsException;
 import gym.service.exception.ProfileNotFoundException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
@@ -13,6 +16,7 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -34,10 +38,32 @@ public class GymExceptionHandler extends ResponseEntityExceptionHandler {
         this.properties = properties;
     }
 
-    @ExceptionHandler(AuthenticationException.class)
-    public ProblemDetail handleAuthentication(AuthenticationException exception, WebRequest request) {
+    @ExceptionHandler(InvalidCredentialsException.class)
+    public ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception, WebRequest request) {
         var status = HttpStatus.UNAUTHORIZED;
         return problem(status, "authentication-failed", "Authentication Failed", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(AuthenticationRequiredException.class)
+    public ProblemDetail handleAuthenticationRequired(AuthenticationRequiredException exception, WebRequest request) {
+        var status = HttpStatus.UNAUTHORIZED;
+        var title = "Authentication Required";
+        return problem(status, "authentication-required", title, exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(AccessDeniedException.class)
+    public ProblemDetail handleAccessDenied(AccessDeniedException exception, WebRequest request) {
+        var status = HttpStatus.FORBIDDEN;
+        return problem(status, "access-denied", "Access Denied", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(IncorrectCurrentPasswordException.class)
+    public ProblemDetail handleIncorrectCurrentPassword(
+            IncorrectCurrentPasswordException exception,
+            WebRequest request) {
+        var status = HttpStatus.BAD_REQUEST;
+        var title = "Incorrect Current Password";
+        return problem(status, "incorrect-current-password", title, exception.getMessage(), request);
     }
 
     @ExceptionHandler(ProfileNotFoundException.class)
@@ -103,7 +129,7 @@ public class GymExceptionHandler extends ResponseEntityExceptionHandler {
         problem.setTitle(title);
         problem.setDetail(detail);
         problem.setInstance(URI.create(((ServletWebRequest) request).getRequest().getRequestURI()));
-        var traceId = request.getAttribute(TraceIdInterceptor.TRACE_ID_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
+        var traceId = request.getAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST);
         problem.setProperty(TRACE_ID_PROPERTY, traceId);
         return problem;
     }

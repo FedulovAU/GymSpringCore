@@ -1,9 +1,7 @@
 package gym.controller;
 
 import gym.dto.request.AddTraining;
-import gym.dto.request.Credentials;
 import gym.dto.response.TrainingTypes;
-import gym.enums.Role;
 import gym.service.TrainingService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -25,13 +23,13 @@ public class TrainingController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.OK)
-    public void add(Credentials credentials, @Valid @RequestBody AddTraining request) {
-        trainingService.addTraining(credentials, request);
+    public void add(@Valid @RequestBody AddTraining request) {
+        trainingService.addTraining(request);
     }
 
     @GetMapping("/training-types")
     @ResponseStatus(HttpStatus.OK)
-    public TrainingTypes getTrainingTypes(Credentials credentials) {
-        return trainingService.getTrainingTypes(credentials, Role.TRAINEE);
+    public TrainingTypes getTrainingTypes() {
+        return trainingService.getTrainingTypes();
     }
 }

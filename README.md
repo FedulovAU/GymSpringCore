@@ -55,6 +55,7 @@ and port come from `.env`:
 | `DB_PORT` | `5432` |
 | `SERVER_PORT` | `8080` |
 | `DEBUG_PORT` | `5005` |
+| `JWT_SECRET` | random value for local use |
 
 `DB_PORT`, `SERVER_PORT` and `DEBUG_PORT` are the ports published on `localhost`.
 
@@ -63,10 +64,14 @@ above when they are not set. `compose.yaml` passes them to the `gym-app` contain
 `DB_HOST=postgres` and `DB_PORT=5432` there, so the application reaches the database over the
 Compose network.
 
+`JWT_SECRET` signs the access tokens and must be at least 32 characters long. It has no default: the application
+does not start without it. The value in `.env` is in the repository, so use it only for local development.
+
 To run the application outside Docker, start only the database and run the jar on the host:
 
 ```bash
 docker compose up -d --wait postgres
+export "$(grep ^JWT_SECRET .env | tr -d '\r')"
 java -jar target/gym.jar
 ```
 
@@ -92,6 +97,23 @@ docker compose up -d --wait
 
 `docker compose stop` and `docker compose start` keep the existing data.
 
+### Seed users
+
+`02_data.sql` contains only BCrypt hashes. The passwords, for local use only:
+
+| Username | Password | Role |
+|---|---|---|
+| `John_Smith` | `u1eg#UEoOe` | trainee |
+| `John_Smith_1` | `6Zvz!FttA4` | trainee |
+| `Mia_Wong` | `IJq7pIX@Ht` | trainee |
+| `Kate_Green` | `0AoH%s1VFo` | trainee |
+| `Anna_Lee` | `afJ8UpZ*uZ` | trainer |
+| `Mark_Brown` | `HHK3fAZ-mb` | trainer |
+| `Sara_Connor` | `Jb0k5n=SLq` | trainer |
+| `Leo_Stone` | `Qm7t+v2XpL` | trainer |
+
+### Schema validation
+
 Hibernate doesn't change the schema. On start it checks that the entities match the tables
 (`hibernate.database-action: validate`) and fails if they don't.
 
@@ -111,6 +133,11 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `validation.min-trainee-age` | `5` | Youngest allowed trainee age, in years. |
 | `validation.password-min-length` | `10` | Shortest allowed password. |
 | `validation.password-max-length` | `64` | Longest allowed password. |
+| `security.jwt-secret` | `${JWT_SECRET}` | Key that signs the access tokens. |
+| `security.token-lifetime` | `15m` | How long an access token is valid. |
+| `security.max-failed-attempts` | `3` | Wrong passwords in a row that lock the user. |
+| `security.attempt-window` | `15m` | A failure later than this after the previous one starts the count again. |
+| `security.lock-duration` | `5m` | How long a locked user cannot log in. |
 | `problem-detail.type-base-uri` | `http://localhost:8080/problems/` | Base of the `type` URI in error responses. |
 | `spring.datasource.hikari.connection-timeout` | `5000` | How long to wait for a database connection, in milliseconds. |
 | `spring.jdbc.template.query-timeout` | `database-health.response-time-max` | Time limit for each health check query. |
@@ -130,7 +157,7 @@ Tomcat before it starts.
 
 ## Monitoring
 
-Spring Boot Actuator exposes these endpoints. They don't require credentials.
+Spring Boot Actuator exposes these endpoints. They don't require a token.
 
 | Endpoint | Contents |
 |---|---|
@@ -154,7 +181,7 @@ Custom metrics, recorded while the application handles requests:
 | Metric | Type | Labels | Meaning |
 |---|---|---|---|
 | `gym_registrations_total` | Counter | `role` | Registered trainees and trainers. |
-| `gym_authentication_failures_total` | Counter | `role` | Requests rejected because of invalid credentials. |
+| `gym_authentication_failures_total` | Counter | none | Rejected login attempts. |
 | `gym_training_scheduling_seconds` | Timer | `class`, `method`, `exception` | Time taken to schedule a training. `exception` is `none` on success. |
 
 `gym_training_scheduling_seconds` is recorded by the `@Timed` annotation on `TrainingService.addTraining`. It appears

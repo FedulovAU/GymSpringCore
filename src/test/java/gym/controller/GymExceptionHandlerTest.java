@@ -1,6 +1,7 @@
 package gym.controller;
 
 import gym.configuration.ProblemDetailConfigurationProperties;
+import gym.filters.TraceIdFilter;
 import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.CannotRegisterTrainerException;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,7 +31,7 @@ class GymExceptionHandlerTest {
     @Test
     void handleCannotRegisterTrainee_registrationFailed_returnsConflict() {
         var request = new ServletWebRequest(new MockHttpServletRequest("POST", "/trainees"));
-        request.getRequest().setAttribute(TraceIdInterceptor.TRACE_ID_ATTRIBUTE, TRACE_ID);
+        request.getRequest().setAttribute(TraceIdFilter.TRACE_ID_ATTRIBUTE, TRACE_ID);
         var exception = new CannotRegisterTraineeException(MESSAGE, CAUSE);
 
         var problem = handler.handleCannotRegisterTrainee(exception, request);

@@ -16,6 +16,17 @@ public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     Optional<UserEntity> findFirstByBaseUsernameOrderByUsernameSuffixDesc(String baseUsername);
 
+    @Transactional(readOnly = true)
+    @Query("""
+            select count(u) > 0 from UserEntity u
+            where u.id = :id and u.tokenVersion = :tokenVersion and u.isActive = true
+            """)
+    boolean existsActiveByIdAndTokenVersion(Long id, int tokenVersion);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserEntity u where u.id = :id")
+    Optional<UserEntity> lockById(Long id);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select u from UserEntity u where u.username = :username")
     Optional<UserEntity> lockByUsername(String username);

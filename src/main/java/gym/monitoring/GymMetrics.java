@@ -13,16 +13,16 @@ public class GymMetrics {
         this.meterRegistry = meterRegistry;
         for (Role role : Role.values()) {
             registrations(role);
-            authenticationFailures(role);
         }
+        authenticationFailures();
     }
 
     public void countRegistration(Role role) {
         registrations(role).increment();
     }
 
-    public void countAuthenticationFailure(Role role) {
-        authenticationFailures(role).increment();
+    public void countAuthenticationFailure() {
+        authenticationFailures().increment();
     }
 
     private Counter registrations(Role role) {
@@ -32,10 +32,9 @@ public class GymMetrics {
                 .register(meterRegistry);
     }
 
-    private Counter authenticationFailures(Role role) {
+    private Counter authenticationFailures() {
         return Counter.builder("gym.authentication.failures")
-                .description("Number of requests rejected because of invalid credentials.")
-                .tag("role", role.name().toLowerCase())
+                .description("Number of rejected login attempts.")
                 .register(meterRegistry);
     }
 }

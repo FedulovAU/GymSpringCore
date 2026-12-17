@@ -1,12 +1,20 @@
-INSERT INTO users (first_name, last_name, base_username, username_suffix, username, password, is_active) VALUES
-    ('John', 'Smith',  'John_Smith',  0, 'John_Smith',   'u1eg#UEoOe', TRUE),
-    ('John', 'Smith',  'John_Smith',  1, 'John_Smith_1', '6Zvz!FttA4', TRUE),
-    ('Mia',  'Wong',   'Mia_Wong',    0, 'Mia_Wong',     'IJq7pIX@Ht', TRUE),
-    ('Kate', 'Green',  'Kate_Green',  0, 'Kate_Green',   '0AoH%s1VFo', TRUE),
-    ('Anna', 'Lee',    'Anna_Lee',    0, 'Anna_Lee',     'afJ8UpZ*uZ', TRUE),
-    ('Mark', 'Brown',  'Mark_Brown',  0, 'Mark_Brown',   'HHK3fAZ-mb', TRUE),
-    ('Sara', 'Connor', 'Sara_Connor', 0, 'Sara_Connor',  'Jb0k5n=SLq', TRUE),
-    ('Leo',  'Stone',  'Leo_Stone',   0, 'Leo_Stone',    'Qm7t+v2XpL', TRUE);
+INSERT INTO users (first_name, last_name, base_username, username_suffix, username, password, is_active, role) VALUES
+    ('John', 'Smith',  'John_Smith',  0, 'John_Smith',
+     '{bcrypt}$2a$10$ZMBreLcvSiI.dTUDVaAhyu8de5j/3a8IxKkO1NEpcN0WOA9viVPma', TRUE, 'TRAINEE'),
+    ('John', 'Smith',  'John_Smith',  1, 'John_Smith_1',
+     '{bcrypt}$2a$10$BQY.9qjqK4n3bO0ZyLbXt.kj2tyQBVr/TBuRL3zWt/tFrmIB46U9y', TRUE, 'TRAINEE'),
+    ('Mia',  'Wong',   'Mia_Wong',    0, 'Mia_Wong',
+     '{bcrypt}$2a$10$1xSv8UVNJVpR3C8XoTeSEuQUQBKz6HsAnYlOS2/SgvSuNDWocBMem', TRUE, 'TRAINEE'),
+    ('Kate', 'Green',  'Kate_Green',  0, 'Kate_Green',
+     '{bcrypt}$2a$10$qhu8tLVyNsSpiyuepNN2t.0KDirrJ.YoMFz/jY3JE9peQIz25Yubq', TRUE, 'TRAINEE'),
+    ('Anna', 'Lee',    'Anna_Lee',    0, 'Anna_Lee',
+     '{bcrypt}$2a$10$XNdSnhf.b5P03TnhOsrdCuZBj5u0b/WUgR7nsJ55OOLQ8w5SaIOpy', TRUE, 'TRAINER'),
+    ('Mark', 'Brown',  'Mark_Brown',  0, 'Mark_Brown',
+     '{bcrypt}$2a$10$b95/fIYIykF.D1RObIKUwuMMWBc.gMgm0B9AVTcHKNxynFpFfRlFe', TRUE, 'TRAINER'),
+    ('Sara', 'Connor', 'Sara_Connor', 0, 'Sara_Connor',
+     '{bcrypt}$2a$10$RRkImfIM9k2EFr2qo7cMye25RsDPzF7TSW5kzoEC8eeWAykpQWSSm', TRUE, 'TRAINER'),
+    ('Leo',  'Stone',  'Leo_Stone',   0, 'Leo_Stone',
+     '{bcrypt}$2a$10$P2GxjV7LWbVRxgl83ZRzru0fSoczmeeW/P7cCEtP6jJSOdKBBnkrO', TRUE, 'TRAINER');
 
 INSERT INTO trainee (date_of_birth, address, user_id)
 SELECT v.date_of_birth, v.address, u.id

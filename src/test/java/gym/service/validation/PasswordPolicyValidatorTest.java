@@ -22,6 +22,7 @@ class PasswordPolicyValidatorTest {
             new ValidationConfigurationProperties(15, 15, 5, 10, 64);
     private static final String TOO_SHORT_MESSAGE = "Password must be at least 10 characters long.";
     private static final String TOO_LONG_MESSAGE = "Password must be at most 64 characters long.";
+    private static final String TOO_MANY_BYTES_MESSAGE = "Password must be at most 72 bytes long in UTF-8.";
     private static final String COMPOSITION_MESSAGE =
             "Password must contain an uppercase letter, a lowercase letter, a digit and a special character.";
 
@@ -60,6 +61,16 @@ class PasswordPolicyValidatorTest {
         assertFalse(validator.isValid("Password1!".repeat(7), context));
         verify(context).disableDefaultConstraintViolation();
         verify(context).buildConstraintViolationWithTemplate(TOO_LONG_MESSAGE);
+        verify(builder).addConstraintViolation();
+    }
+
+    @Test
+    void isValid_tooManyBytes_rejectsWithMaxBytesMessage() {
+        when(context.buildConstraintViolationWithTemplate(TOO_MANY_BYTES_MESSAGE)).thenReturn(builder);
+
+        assertFalse(validator.isValid("Password1!" + "\u044f".repeat(40), context));
+        verify(context).disableDefaultConstraintViolation();
+        verify(context).buildConstraintViolationWithTemplate(TOO_MANY_BYTES_MESSAGE);
         verify(builder).addConstraintViolation();
     }
 
