@@ -15,6 +15,7 @@ import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.UserRepository;
 import gym.service.exception.AuthenticationException;
+import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
@@ -60,13 +61,17 @@ public class TraineeService {
         this.gymMetrics = gymMetrics;
     }
 
-    @Retryable(includes = DataIntegrityViolationException.class, maxRetries = 3, delay = 50, jitter = 25)
+    @Retryable(includes = CannotRegisterTraineeException.class, maxRetries = 3, delay = 50, jitter = 25)
     @Transactional
     public TraineeRegistration createTrainee(CreateTrainee request) {
         var usernameResult = usernameGenerator.generate(request.firstName(), request.lastName());
         String password = passwordGenerator.generate();
         var traineeEntity = gymMapper.toTraineeEntity(request, usernameResult, password);
-        traineeEntity = traineeRepository.save(traineeEntity);
+        try {
+            traineeEntity = traineeRepository.save(traineeEntity);
+        } catch (DataIntegrityViolationException exception) {
+            throw new CannotRegisterTraineeException("Trainee cannot be registered. Please try again.", exception);
+        }
 
         gymMetrics.countRegistration(Role.TRAINEE);
         log.info("createTrainee completed, traineeId={}.", traineeEntity.getId());

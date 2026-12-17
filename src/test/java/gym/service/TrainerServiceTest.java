@@ -20,6 +20,7 @@ import gym.repository.TrainerRepository;
 import gym.repository.TrainingTypeRepository;
 import gym.repository.UserRepository;
 import gym.service.exception.AuthenticationException;
+import gym.service.exception.CannotRegisterTrainerException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
@@ -30,6 +31,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.Optional;
@@ -169,6 +171,27 @@ class TrainerServiceTest {
         verify(passwordGenerator).generate();
         verify(gymMetrics).countRegistration(Role.TRAINER);
         verify(crossfit).getTrainingType();
+    }
+
+    @Test
+    void createTrainer_usernameTakenConcurrently_throwsCannotRegister() {
+        TrainingTypeEntity crossfit = mock(TrainingTypeEntity.class);
+        when(trainingTypeRepository.findByTrainingType(TrainingType.CROSSFIT)).thenReturn(Optional.of(crossfit));
+        var usernameResult = new UsernameGenerationResult(USERNAME, USERNAME, 0);
+        when(usernameGenerator.generate("Anna", "Lee")).thenReturn(usernameResult);
+        when(passwordGenerator.generate()).thenReturn(PASSWORD);
+        var violation = new DataIntegrityViolationException("uq_users_username");
+        when(trainerRepository.save(any())).thenThrow(violation);
+
+        var request = new CreateTrainer("Anna", "Lee", TrainingType.CROSSFIT);
+        var exception = assertThrows(CannotRegisterTrainerException.class, () -> service.createTrainer(request));
+
+        assertEquals(violation, exception.getCause());
+        verify(trainingTypeRepository).findByTrainingType(TrainingType.CROSSFIT);
+        verify(usernameGenerator).generate("Anna", "Lee");
+        verify(passwordGenerator).generate();
+        verify(trainerRepository).save(any());
+        verifyNoInteractions(gymMetrics);
     }
 
     @Test

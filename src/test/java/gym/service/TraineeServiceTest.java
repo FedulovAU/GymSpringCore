@@ -19,6 +19,7 @@ import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.UserRepository;
 import gym.service.exception.AuthenticationException;
+import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
@@ -29,6 +30,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -162,6 +164,24 @@ class TraineeServiceTest {
         verify(usernameGenerator).generate("John", "Smith");
         verify(passwordGenerator).generate();
         verify(gymMetrics).countRegistration(Role.TRAINEE);
+    }
+
+    @Test
+    void createTrainee_usernameTakenConcurrently_throwsCannotRegister() {
+        var usernameResult = new UsernameGenerationResult(USERNAME, USERNAME, 0);
+        when(usernameGenerator.generate("John", "Smith")).thenReturn(usernameResult);
+        when(passwordGenerator.generate()).thenReturn(PASSWORD);
+        var violation = new DataIntegrityViolationException("uq_users_username");
+        when(traineeRepository.save(any())).thenThrow(violation);
+
+        var request = new CreateTrainee("John", "Smith", BIRTH_DATE, "1 Main St");
+        var exception = assertThrows(CannotRegisterTraineeException.class, () -> service.createTrainee(request));
+
+        assertEquals(violation, exception.getCause());
+        verify(usernameGenerator).generate("John", "Smith");
+        verify(passwordGenerator).generate();
+        verify(traineeRepository).save(any());
+        verifyNoInteractions(gymMetrics);
     }
 
     @Test
