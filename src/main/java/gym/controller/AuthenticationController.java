@@ -2,6 +2,7 @@ package gym.controller;
 
 import gym.dto.request.Credentials;
 import gym.dto.response.AccessToken;
+import gym.security.CurrentUserId;
 import gym.service.AuthenticationService;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
@@ -24,5 +25,11 @@ public class AuthenticationController {
     @ResponseStatus(HttpStatus.OK)
     public AccessToken login(@Valid @RequestBody Credentials credentials) {
         return authenticationService.login(credentials);
+    }
+
+    @PostMapping("/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void logout(@CurrentUserId long userId) {
+        authenticationService.logout(userId);
     }
 }

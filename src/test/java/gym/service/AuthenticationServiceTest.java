@@ -10,6 +10,7 @@ import gym.repository.UserRepository;
 import gym.security.GymUserDetails;
 import gym.security.TokenClaims;
 import gym.service.exception.InvalidCredentialsException;
+import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -232,5 +233,30 @@ class AuthenticationServiceTest {
         verify(authenticationManager).authenticate(AUTHENTICATION);
         verify(gymMetrics).countAuthenticationFailure();
         verifyNoInteractions(userRepository, jwtEncoder);
+    }
+
+    @Test
+    void logout_existingUser_increasesTokenVersion() {
+        var user = user(0, null);
+        user.setTokenVersion(TOKEN_VERSION);
+        when(userRepository.lockById(USER_ID)).thenReturn(Optional.of(user));
+
+        service.logout(USER_ID);
+
+        verify(userRepository).save(userCaptor.capture());
+        var savedUser = userCaptor.getValue();
+        assertEquals(USER_ID, savedUser.getId());
+        assertEquals(TOKEN_VERSION + 1, savedUser.getTokenVersion());
+        verify(userRepository).lockById(USER_ID);
+    }
+
+    @Test
+    void logout_missingUser_throwsAndSavesNothing() {
+        when(userRepository.lockById(USER_ID)).thenReturn(Optional.empty());
+
+        assertThrows(ProfileNotFoundException.class, () -> service.logout(USER_ID));
+
+        verify(userRepository).lockById(USER_ID);
+        verify(userRepository, never()).save(any());
     }
 }

@@ -120,6 +120,12 @@ public class GymMapper {
         return updatedUser;
     }
 
+    public UserEntity toUserWithRevokedTokens(UserEntity user) {
+        var updatedUser = copyUser(user);
+        updatedUser.setTokenVersion(user.getTokenVersion() + 1);
+        return updatedUser;
+    }
+
     public UserEntity toUserWithFailedAttempts(UserEntity user, int failedAttempts, Instant lastFailedAt) {
         var updatedUser = copyUser(user);
         updatedUser.setFailedAttempts(failedAttempts);

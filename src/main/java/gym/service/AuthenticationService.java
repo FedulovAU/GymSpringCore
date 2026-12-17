@@ -9,6 +9,7 @@ import gym.repository.UserRepository;
 import gym.security.GymUserDetails;
 import gym.security.TokenClaims;
 import gym.service.exception.InvalidCredentialsException;
+import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
@@ -63,6 +64,15 @@ public class AuthenticationService {
         var accessToken = createToken(user);
         log.info("login completed, userId={}.", user.getUserId());
         return accessToken;
+    }
+
+    @Transactional
+    public void logout(Long userId) {
+        UserEntity user = userRepository.lockById(userId)
+                .orElseThrow(() -> new ProfileNotFoundException("User not found."));
+        var updatedUser = gymMapper.toUserWithRevokedTokens(user);
+        userRepository.save(updatedUser);
+        log.info("logout completed, userId={}.", userId);
     }
 
     @Transactional

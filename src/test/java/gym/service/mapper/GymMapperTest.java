@@ -238,6 +238,21 @@ class GymMapperTest {
     }
 
     @Test
+    void toUserWithRevokedTokens_increasesTokenVersionAndLeavesOriginalUntouched() {
+        var user = johnUser();
+        user.setId(10L);
+
+        UserEntity result = mapper.toUserWithRevokedTokens(user);
+
+        assertThat(result).isNotSameAs(user);
+        assertThat(result.getId()).isEqualTo(10L);
+        assertThat(result.getTokenVersion()).isEqualTo(1);
+        assertThat(result.getPassword()).isEqualTo("secret12345");
+        assertThat(result.isActive()).isTrue();
+        assertThat(user.getTokenVersion()).isZero();
+    }
+
+    @Test
     void toUpdatedTrainee_missingDateOfBirth_keepsCurrentOneInNewInstance() {
         var trainee = johnTrainee();
 

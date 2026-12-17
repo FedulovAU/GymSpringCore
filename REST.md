@@ -32,8 +32,21 @@ TOKEN=eyJhbGciOiJIUzI1NiJ9...
 `POST /trainings` calls need a trainer token. Calls that change a profile also check that the token belongs to
 the user of that profile.
 
-A token stops working when it expires, and immediately when its user is deactivated or deleted or changes the
-password. After a password change, log in again.
+A token stops working when it expires, and immediately when its user logs out, changes the password, or is
+deactivated or deleted. After a password change, log in again.
+
+### Log out
+
+`POST /auth/logout` → `204 No Content`
+
+Stops all tokens of the user, so it logs the user out on every device. Any valid token works.
+
+```bash
+curl -i -X POST http://localhost:8080/auth/logout \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Failed logins
 
 After `security.max-failed-attempts` wrong passwords, each within `security.attempt-window` of the previous one,
 the user cannot log in for `security.lock-duration`. Login returns the same `401` for a wrong username, a wrong
@@ -44,8 +57,12 @@ The seed users and their passwords are listed in [README.md](README.md#seed-user
 ## Tracing
 
 Send `X-Request-Id` to set the trace id of a call; otherwise the application generates a UUID.
-The response always returns the trace id in `X-Request-Id`, and every log line of the call
-contains it.
+Every log line of the call contains it. Only error responses return it, as `traceId` in the body.
+
+## CORS
+
+Browsers can call the API only from the origins in `cors.allowed-origins`, by default `http://localhost:3000`.
+Requests from other origins get `403`. Clients that are not browsers, such as curl or Postman, are not affected.
 
 ## Errors
 
@@ -66,7 +83,7 @@ Errors are returned as `application/problem+json`:
 |---|---|
 | `400 Bad Request` | A path or query parameter is missing or malformed, or the body is not valid JSON or fails validation. `detail` lists all violations. Also returned when the current password is incorrect. |
 | `401 Unauthorized` | The token is missing, invalid, expired or revoked, or the login was rejected. |
-| `403 Forbidden` | The token has the wrong role, or belongs to another profile. |
+| `403 Forbidden` | The token has the wrong role, or belongs to another profile. Also returned, with a plain text body, when a browser calls from an origin that is not allowed. |
 | `404 Not Found` | The trainee, trainer or training type does not exist. |
 | `409 Conflict` | The training cannot be scheduled, or a trainee or trainer cannot be registered because of simultaneous registrations with the same name. |
 
@@ -75,6 +92,7 @@ Errors are returned as `application/problem+json`:
 | Method | Path | Token | Description |
 |---|---|---|---|
 | `POST` | `/auth/login` | none | [Log in](#authentication) |
+| `POST` | `/auth/logout` | any | [Log out](#log-out) |
 | `POST` | `/trainees` | none | [Register a trainee](#register-a-trainee) |
 | `GET` | `/trainees?username=` | trainee | [Get a trainee profile](#get-a-trainee-profile) |
 | `PUT` | `/trainees/{id}` | trainee | [Update a trainee profile](#update-a-trainee-profile) |

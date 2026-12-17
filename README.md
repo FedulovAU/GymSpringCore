@@ -138,6 +138,9 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `security.max-failed-attempts` | `3` | Wrong passwords in a row that lock the user. |
 | `security.attempt-window` | `15m` | A failure later than this after the previous one starts the count again. |
 | `security.lock-duration` | `5m` | How long a locked user cannot log in. |
+| `cors.allowed-origins` | `http://localhost:3000` | Websites that may call the API from a browser, separated by commas. |
+| `cors.allowed-methods` | see file | HTTP methods allowed from those websites. |
+| `cors.allowed-headers` | see file | Request headers allowed from those websites. |
 | `problem-detail.type-base-uri` | `http://localhost:8080/problems/` | Base of the `type` URI in error responses. |
 | `spring.datasource.hikari.connection-timeout` | `5000` | How long to wait for a database connection, in milliseconds. |
 | `spring.jdbc.template.query-timeout` | `database-health.response-time-max` | Time limit for each health check query. |
