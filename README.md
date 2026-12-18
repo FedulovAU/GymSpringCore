@@ -59,20 +59,23 @@ and port come from `.env`:
 
 `DB_PORT`, `SERVER_PORT` and `DEBUG_PORT` are the ports published on `localhost`.
 
-The application reads the `DB_*` variables from its environment and falls back to the values
-above when they are not set. `compose.yaml` passes them to the `gym-app` container. It sets
-`DB_HOST=postgres` and `DB_PORT=5432` there, so the application reaches the database over the
-Compose network.
+The default configuration reads the `DB_*` variables from its environment and has no fallback values.
+The `local` and `dev` profiles set the connection in their own files (see [Profiles](#profiles)).
 
-`JWT_SECRET` signs the access tokens and must be at least 32 characters long. It has no default: the application
-does not start without it. The value in `.env` is in the repository, so use it only for local development.
+`compose.yaml` runs the `gym-app` container with the `local` profile and sets `DB_HOST=postgres`, so the application
+reaches the database over the Compose network. With this profile the application uses the hardcoded database name,
+user, password and JWT secret, not the values from `.env`. If you change the `DB_*` values in `.env`, change
+`application-local.yaml` too.
 
-To run the application outside Docker, start only the database and run the jar on the host:
+`JWT_SECRET` signs the access tokens and must be at least 32 characters long. Without a profile it has no default:
+the application does not start without it. The value in `.env` is in the repository, so use it only for local development.
+
+To run the application outside Docker, start only the database and run the jar on the host with the `local`
+profile:
 
 ```bash
 docker compose up -d --wait postgres
-export "$(grep ^JWT_SECRET .env | tr -d '\r')"
-java -jar target/gym.jar
+java -jar target/gym.jar --spring.profiles.active=local
 ```
 
 ### Schema and data
@@ -138,10 +141,10 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `security.max-failed-attempts` | `3` | Wrong passwords in a row that lock the user. |
 | `security.attempt-window` | `15m` | A failure later than this after the previous one starts the count again. |
 | `security.lock-duration` | `5m` | How long a locked user cannot log in. |
-| `cors.allowed-origins` | `http://localhost:3000` | Websites that may call the API from a browser, separated by commas. |
+| `cors.allowed-origins` | `${CORS_ALLOWED_ORIGINS}` | Websites that may call the API from a browser, separated by commas. |
 | `cors.allowed-methods` | see file | HTTP methods allowed from those websites. |
 | `cors.allowed-headers` | see file | Request headers allowed from those websites. |
-| `problem-detail.type-base-uri` | `http://localhost:8080/problems/` | Base of the `type` URI in error responses. |
+| `problem-detail.type-base-uri` | `${PROBLEM_TYPE_BASE_URI}` | Base of the `type` URI in error responses. |
 | `spring.datasource.hikari.connection-timeout` | `5000` | How long to wait for a database connection, in milliseconds. |
 | `spring.jdbc.template.query-timeout` | `database-health.response-time-max` | Time limit for each health check query. |
 | `database-health.response-time-max` | `1s` | Slowest database response that still counts as healthy. Use whole seconds. |
@@ -157,6 +160,29 @@ Tomcat before it starts.
 
 `RequestValidationTest` doesn't read this file: it sets the same limits in code. If you change a
 `validation.*` value, change it in the test too.
+
+### Profiles
+
+`application.yaml` holds the defaults for stage and prod. They have no profile file: secrets, the database
+connection, `CORS_ALLOWED_ORIGINS` and `PROBLEM_TYPE_BASE_URI` come from environment variables, and the
+application does not start when one is missing. Health details are hidden.
+
+`application-local.yaml` and `application-dev.yaml` override the defaults:
+
+| Setting | `local` | `dev` | stage, prod |
+|---|---|---|---|
+| Database connection | `gym` as `gym_user`, hardcoded; host from `DB_HOST`, default `localhost` | `gym_dev` as `gym_dev_user`, hardcoded | `DB_*` variables |
+| `security.jwt-secret` | hardcoded | hardcoded, different | `JWT_SECRET` |
+| `security.token-lifetime` | `8h` | `15m` | `15m` |
+| `security.attempt-window` | `1m` | `15m` | `15m` |
+| `security.lock-duration` | `1m` | `5m` | `5m` |
+| `cors.allowed-origins` | `http://localhost:3000` | `http://localhost:3000` | `CORS_ALLOWED_ORIGINS` |
+| `problem-detail.type-base-uri` | `http://localhost:8080/problems/` | `http://localhost:8080/problems/` | `PROBLEM_TYPE_BASE_URI` |
+| Health details | shown | shown | hidden |
+| Hibernate SQL in `logs/gym.log` | yes | yes | no |
+
+Choose the profile with `--spring.profiles.active=local` or the `SPRING_PROFILES_ACTIVE` variable. There is no
+default profile, so a forgotten setting never runs stage or prod with hardcoded secrets.
 
 ## Monitoring
 
@@ -195,8 +221,8 @@ Counters start from zero when the application restarts.
 ## Logging
 
 Application logs go to the console (`docker logs gym-app`) and to `logs/gym.log`. Hibernate
-SQL statements go only to `logs/gym.log`. Logging is configured in
-`src/main/resources/logback.xml`.
+SQL statements are logged only with the `local` and `dev` profiles, and only to `logs/gym.log`. Logging is
+configured in `src/main/resources/logback-spring.xml`.
 
 `compose.yaml` mounts the project's `logs/` folder as the application's `logs/` folder.
 
