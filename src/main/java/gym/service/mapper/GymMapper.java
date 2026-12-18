@@ -106,23 +106,23 @@ public class GymMapper {
         return training;
     }
 
-    public UserEntity toUpdatedUser(UserEntity user, String passwordHash) {
+    public UserEntity toUpdatedUser(UserEntity user, String passwordHash, int tokenVersion) {
         var updatedUser = copyUser(user);
         updatedUser.setPassword(passwordHash);
-        updatedUser.setTokenVersion(user.getTokenVersion() + 1);
+        updatedUser.setTokenVersion(tokenVersion);
         return updatedUser;
     }
 
-    public UserEntity toUpdatedUser(UserEntity user, boolean isActive) {
+    public UserEntity toUpdatedUser(UserEntity user, boolean isActive, int tokenVersion) {
         var updatedUser = copyUser(user);
         updatedUser.setActive(isActive);
-        updatedUser.setTokenVersion(user.getTokenVersion() + 1);
+        updatedUser.setTokenVersion(tokenVersion);
         return updatedUser;
     }
 
-    public UserEntity toUserWithRevokedTokens(UserEntity user) {
+    public UserEntity toUserWithTokenVersion(UserEntity user, int tokenVersion) {
         var updatedUser = copyUser(user);
-        updatedUser.setTokenVersion(user.getTokenVersion() + 1);
+        updatedUser.setTokenVersion(tokenVersion);
         return updatedUser;
     }
 
@@ -134,11 +134,12 @@ public class GymMapper {
         return updatedUser;
     }
 
-    public UserEntity toLockedUser(UserEntity user, Instant lastFailedAt, Instant lockedUntil) {
+    public UserEntity toLockedUser(UserEntity user, Instant lastFailedAt, Instant lockedUntil, int tokenVersion) {
         var updatedUser = copyUser(user);
         updatedUser.setFailedAttempts(0);
         updatedUser.setLastFailedAt(lastFailedAt);
         updatedUser.setLockedUntil(lockedUntil);
+        updatedUser.setTokenVersion(tokenVersion);
         return updatedUser;
     }
 

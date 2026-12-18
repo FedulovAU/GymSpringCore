@@ -54,7 +54,8 @@ There is no admin role yet, only `TRAINEE` and `TRAINER`. Update this section wh
 
 - Layers:
   - services coordinate the steps;
-  - mappers convert between DTOs and entities;
+  - mappers convert between DTOs and entities. They only copy values, no business logic:
+    the service computes new values (e.g. `user.getTokenVersion() + 1`) and passes them as arguments;
   - repositories are Spring Data interfaces extending `JpaRepository`:
     derived queries for simple lookups, `@Query` with JPQL for joins and fetches,
     `Specification`s for optional filters (see `TrainingSpecifications`).

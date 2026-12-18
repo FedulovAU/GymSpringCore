@@ -70,7 +70,7 @@ public class AuthenticationService {
     public void logout(Long userId) {
         UserEntity user = userRepository.lockById(userId)
                 .orElseThrow(() -> new ProfileNotFoundException("User not found."));
-        var updatedUser = gymMapper.toUserWithRevokedTokens(user);
+        var updatedUser = gymMapper.toUserWithTokenVersion(user, user.getTokenVersion() + 1);
         userRepository.save(updatedUser);
         log.info("logout completed, userId={}.", userId);
     }
@@ -127,7 +127,7 @@ public class AuthenticationService {
         boolean isLocked = attempts >= properties.maxFailedAttempts();
 
         var updatedUser = isLocked
-                ? gymMapper.toLockedUser(user, now, now.plus(properties.lockDuration()))
+                ? gymMapper.toLockedUser(user, now, now.plus(properties.lockDuration()), user.getTokenVersion() + 1)
                 : gymMapper.toUserWithFailedAttempts(user, attempts, now);
         userRepository.save(updatedUser);
         log.info("recordFailure completed, userId={}, isLocked={}.", user.getId(), isLocked);

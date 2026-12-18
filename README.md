@@ -167,7 +167,7 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `validation.password-max-length` | `64` | Longest allowed password. |
 | `security.jwt-secret` | `${JWT_SECRET}` | Key that signs the access tokens. |
 | `security.token-lifetime` | `15m` | How long an access token is valid. |
-| `security.max-failed-attempts` | `3` | Wrong passwords in a row that lock the user. |
+| `security.max-failed-attempts` | `3` | Wrong passwords in a row that lock the user and stop all the user's tokens. |
 | `security.attempt-window` | `15m` | A failure later than this after the previous one starts the count again. |
 | `security.lock-duration` | `5m` | How long a locked user cannot log in. |
 | `cors.allowed-origins` | `${CORS_ALLOWED_ORIGINS}` | Websites that may call the API from a browser, separated by commas. |

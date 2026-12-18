@@ -68,7 +68,9 @@ class AuthenticationControllerIT {
     }
 
     @Test
-    void login_tooManyFailures_locksUser() throws Exception {
+    void login_tooManyFailures_locksUserAndRevokesToken() throws Exception {
+        var token = apiClient.login(USERNAME);
+        apiClient.sendAs(token, HttpMethod.GET, PROFILE_URI).andExpect(status().isOk());
         var wrongCredentials = new Credentials(USERNAME, WRONG_PASSWORD);
         var correctCredentials = new Credentials(USERNAME, TestEntities.PASSWORD);
         for (int attempt = 0; attempt < MAX_FAILED_ATTEMPTS; attempt++) {
@@ -79,6 +81,8 @@ class AuthenticationControllerIT {
         apiClient.send(HttpMethod.POST, LOGIN_URI, correctCredentials)
                 .andExpect(problem(HttpStatus.UNAUTHORIZED, "authentication-failed"));
 
+        apiClient.sendAs(token, HttpMethod.GET, PROFILE_URI)
+                .andExpect(problem(HttpStatus.UNAUTHORIZED, "authentication-required"));
         assertNotNull(userRepository.findByUsername(USERNAME).orElseThrow().getLockedUntil());
     }
 

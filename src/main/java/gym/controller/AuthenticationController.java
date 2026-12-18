@@ -30,7 +30,8 @@ public class AuthenticationController {
             Returns an access token. `expiresIn` is its lifetime in seconds.
 
             After ${security.max-failed-attempts} wrong passwords, each within ${security.attempt-window} of the
-            previous one, the user cannot log in for ${security.lock-duration}.""")
+            previous one, all tokens of the user stop working and the user cannot log in for
+            ${security.lock-duration}.""")
     @ApiResponse(
             responseCode = "401",
             description = "The username or password is wrong, or the user is locked or inactive.")

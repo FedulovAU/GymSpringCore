@@ -91,7 +91,8 @@ public class TraineeService {
         }
 
         var passwordHash = passwordGenerator.encode(request.newPassword());
-        var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), passwordHash);
+        int tokenVersion = trainee.getUser().getTokenVersion() + 1;
+        var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), passwordHash, tokenVersion);
         userRepository.save(updatedUser);
         log.info("changePassword completed, traineeId={}.", trainee.getId());
     }
@@ -136,7 +137,8 @@ public class TraineeService {
         userRepository.lockById(userId);
         TraineeEntity trainee = getOwnedTrainee(userId, id);
         boolean isActive = !trainee.getUser().isActive();
-        var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), isActive);
+        int tokenVersion = trainee.getUser().getTokenVersion() + 1;
+        var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), isActive, tokenVersion);
         userRepository.save(updatedUser);
         log.info("switchActive completed, traineeId={}, isActive={}.", trainee.getId(), isActive);
         return isActive;

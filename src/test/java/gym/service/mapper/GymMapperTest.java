@@ -226,11 +226,11 @@ class GymMapperTest {
         var user = johnUser();
         user.setId(10L);
 
-        UserEntity result = mapper.toUpdatedUser(user, false);
+        UserEntity result = mapper.toUpdatedUser(user, false, 5);
 
         assertThat(result).isNotSameAs(user);
         assertThat(result.isActive()).isFalse();
-        assertThat(result.getTokenVersion()).isEqualTo(1);
+        assertThat(result.getTokenVersion()).isEqualTo(5);
         assertThat(result.getId()).isEqualTo(10L);
         assertThat(result.getUsername()).isEqualTo("John_Smith");
         assertThat(result.getPassword()).isEqualTo("secret12345");
@@ -238,15 +238,15 @@ class GymMapperTest {
     }
 
     @Test
-    void toUserWithRevokedTokens_increasesTokenVersionAndLeavesOriginalUntouched() {
+    void toUserWithTokenVersion_copiesUserWithNewVersionAndLeavesOriginalUntouched() {
         var user = johnUser();
         user.setId(10L);
 
-        UserEntity result = mapper.toUserWithRevokedTokens(user);
+        UserEntity result = mapper.toUserWithTokenVersion(user, 5);
 
         assertThat(result).isNotSameAs(user);
         assertThat(result.getId()).isEqualTo(10L);
-        assertThat(result.getTokenVersion()).isEqualTo(1);
+        assertThat(result.getTokenVersion()).isEqualTo(5);
         assertThat(result.getPassword()).isEqualTo("secret12345");
         assertThat(result.isActive()).isTrue();
         assertThat(user.getTokenVersion()).isZero();
@@ -273,7 +273,7 @@ class GymMapperTest {
         var user = johnUser();
         user.setId(10L);
 
-        UserEntity result = mapper.toUpdatedUser(user, "newHash");
+        UserEntity result = mapper.toUpdatedUser(user, "newHash", 5);
 
         assertThat(result).isNotSameAs(user);
         assertThat(result.getId()).isEqualTo(10L);
@@ -281,7 +281,7 @@ class GymMapperTest {
         assertThat(result.getLastName()).isEqualTo("Smith");
         assertThat(result.getPassword()).isEqualTo("newHash");
         assertThat(result.getRole()).isEqualTo(Role.TRAINEE);
-        assertThat(result.getTokenVersion()).isEqualTo(1);
+        assertThat(result.getTokenVersion()).isEqualTo(5);
         assertThat(result.isActive()).isTrue();
         assertThat(result.getUsername()).isEqualTo("John_Smith");
         assertThat(result.getBaseUsername()).isEqualTo("John_Smith");

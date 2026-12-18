@@ -190,8 +190,9 @@ class AuthenticationServiceTest {
     }
 
     @Test
-    void login_thirdWrongPassword_locksUserAndThrows() {
+    void login_thirdWrongPassword_locksUserRevokesTokensAndThrows() {
         var user = user(2, Instant.now().minusSeconds(60));
+        user.setTokenVersion(TOKEN_VERSION);
         when(authenticationManager.authenticate(AUTHENTICATION)).thenThrow(new BadCredentialsException("Wrong."));
         when(userRepository.lockByUsername(USERNAME)).thenReturn(Optional.of(user));
 
@@ -202,6 +203,7 @@ class AuthenticationServiceTest {
         assertEquals(USER_ID, savedUser.getId());
         assertEquals(0, savedUser.getFailedAttempts());
         assertEquals(savedUser.getLastFailedAt().plus(LOCK_DURATION), savedUser.getLockedUntil());
+        assertEquals(TOKEN_VERSION + 1, savedUser.getTokenVersion());
         verify(authenticationManager).authenticate(AUTHENTICATION);
         verify(userRepository).lockByUsername(USERNAME);
         verify(gymMetrics).countAuthenticationFailure();
