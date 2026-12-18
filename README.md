@@ -241,12 +241,21 @@ mvn package -DskipTests
 
 ## Tests
 
-The tests are unit tests and don't need the database.
+Unit tests are named `*Test` and don't need Docker or the database. Integration tests are named `*IT`.
+They cover the controllers and repositories and need a running Docker, but not `docker compose`:
+Testcontainers starts temporary `postgres:19` containers with the schema from `db/01_schema.sql`
+and removes them after the run.
 
-Run all tests:
+Run the unit tests:
 
 ```bash
 mvn test
+```
+
+Run the unit and integration tests:
+
+```bash
+mvn verify
 ```
 
 Run one test class:
@@ -255,13 +264,20 @@ Run one test class:
 mvn test -Dtest=TraineeServiceTest
 ```
 
+Run one integration test class, without the unit tests:
+
+```bash
+mvn verify -Dtest=NoUnitTests "-Dsurefire.failIfNoSpecifiedTests=false" "-Dit.test=TraineeControllerIT"
+```
+
 Run one test method:
 
 ```bash
 mvn test -Dtest=TraineeServiceTest#switchActive_activeUser_deactivates
 ```
 
-Test reports are written to `target/surefire-reports/`.
+Test reports are written to `target/surefire-reports/` (unit tests) and `target/failsafe-reports/`
+(integration tests).
 
 ## Debug
 

@@ -1,0 +1,8 @@
+security:
+  jwt-secret: test-jwt-secret-not-for-real-use-0123456789
+
+cors:
+  allowed-origins: http://localhost:3000
+
+problem-detail:
+  type-base-uri: http://localhost:8080/problems/
