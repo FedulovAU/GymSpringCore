@@ -1,8 +1,7 @@
 # Gym Spring Core
 
 A gym management application on Spring Boot and Hibernate: trainees, trainers and trainings, stored in
-PostgreSQL. `TrainingTypeRepository` uses the Hibernate `SessionFactory`; the other entity repositories use
-Spring Data JPA.
+PostgreSQL. The entity repositories use Spring Data JPA.
 
 ## Requirements
 
@@ -118,7 +117,7 @@ docker compose up -d --wait
 ### Schema validation
 
 Hibernate doesn't change the schema. On start it checks that the entities match the tables
-(`hibernate.database-action: validate`) and fails if they don't.
+(`spring.jpa.hibernate.ddl-auto: validate`) and fails if they don't.
 
 ## Configuration
 
@@ -150,9 +149,7 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `database-health.response-time-max` | `1s` | Slowest database response that still counts as healthy. Use whole seconds. |
 | `management.*` | see file | Which Actuator endpoints are exposed, how much detail they show, and support for `@Timed`. |
 | `spring.jpa.open-in-view` | `false` | Keeps the Hibernate session inside the service transaction instead of the whole request. |
-| `hibernate.entity-package` | `gym.data` | Package scanned for entities. |
-| `hibernate.database-action` | `validate` | What Hibernate does with the schema on start. |
-| `hibernate.physical-naming-strategy` | snake case | How Hibernate maps entity and field names to tables and columns. |
+| `spring.jpa.hibernate.ddl-auto` | `validate` | What Hibernate does with the schema on start. |
 
 Embedded Tomcat is configured with `server.*` properties (for example
 `server.tomcat.threads.max`). Spring Boot binds them to `ServerProperties` and applies them to
