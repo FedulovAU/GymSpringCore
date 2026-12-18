@@ -10,8 +10,6 @@ import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.enums.TrainingType;
-import gym.repository.UserRepository;
-import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintValidator;
 import jakarta.validation.ConstraintValidatorFactory;
 import jakarta.validation.ConstraintViolation;
@@ -19,34 +17,22 @@ import jakarta.validation.Validation;
 import jakarta.validation.Validator;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.Mock;
-import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.Arrays;
 import java.util.HashSet;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.when;
 
-@ExtendWith(MockitoExtension.class)
 class RequestValidationTest {
 
     private static final ValidationConfigurationProperties PROPERTIES =
             new ValidationConfigurationProperties(15, 15, 5, 10, 64);
     private static final LocalDate BIRTH_DATE = LocalDate.of(1990, 5, 17);
-
-    @Mock
-    private UserRepository userRepository;
-    @Mock
-    private HttpServletRequest httpRequest;
 
     private Validator validator;
 
@@ -54,7 +40,7 @@ class RequestValidationTest {
     void setUp() {
         var configuration = Validation.byDefaultProvider().configure();
         var defaultFactory = configuration.getDefaultConstraintValidatorFactory();
-        var factory = new TestConstraintValidatorFactory(defaultFactory, userRepository, httpRequest);
+        var factory = new TestConstraintValidatorFactory(defaultFactory);
         validator = configuration.constraintValidatorFactory(factory)
                 .buildValidatorFactory()
                 .getValidator();
@@ -98,20 +84,16 @@ class RequestValidationTest {
 
     @Test
     void changeTraineePassword_validPassword_hasNoViolations() {
-        when(userRepository.findByUsername(null)).thenReturn(Optional.empty());
-        var request = new ChangePassword("newPassword1!");
+        var request = new ChangePassword("oldPassword1!", "newPassword1!");
 
         assertTrue(messages(request).isEmpty());
-        verify(userRepository).findByUsername(null);
     }
 
     @Test
     void changeTraineePassword_tooShort_reportsMinLength() {
-        when(userRepository.findByUsername(null)).thenReturn(Optional.empty());
-        var request = new ChangePassword("short");
+        var request = new ChangePassword("oldPassword1!", "short");
 
         assertEquals(Set.of("Password must be at least 10 characters long."), messages(request));
-        verify(userRepository).findByUsername(null);
     }
 
     @Test
@@ -217,17 +199,11 @@ class RequestValidationTest {
         assertEquals(Set.of("From date must not be after to date."), messages(request));
     }
 
-    private record TestConstraintValidatorFactory(
-            ConstraintValidatorFactory defaultFactory,
-            UserRepository userRepository,
-            HttpServletRequest httpRequest)
+    private record TestConstraintValidatorFactory(ConstraintValidatorFactory defaultFactory)
             implements ConstraintValidatorFactory {
 
         @Override
         public <T extends ConstraintValidator<?, ?>> T getInstance(Class<T> key) {
-            if (key == EnsureNewPasswordValidator.class) {
-                return key.cast(new EnsureNewPasswordValidator(userRepository, httpRequest));
-            }
             try {
                 return key.getConstructor(ValidationConfigurationProperties.class).newInstance(PROPERTIES);
             } catch (NoSuchMethodException e) {

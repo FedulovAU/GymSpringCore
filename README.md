@@ -1,7 +1,7 @@
 # Gym Spring Core
 
-A gym management application on Spring Core (no Spring Boot) and plain Hibernate: trainees,
-trainers and trainings, stored in PostgreSQL.
+A gym management application on Spring Boot and Hibernate: trainees, trainers and trainings, stored in
+PostgreSQL. The entity repositories use Spring Data JPA.
 
 ## Requirements
 
@@ -13,15 +13,16 @@ Run all commands from the project root folder.
 
 ## Launch
 
-The application is packaged as a WAR and runs in Tomcat 11 in Docker, next to the database.
+The application is packaged as an executable jar with embedded Tomcat and runs in Docker, next to
+the database.
 
-1. Build the WAR:
+1. Build the jar:
 
    ```bash
    mvn package
    ```
 
-2. This step builds the Tomcat image with the WAR, then start the database and Tomcat:
+2. Build the application image with the jar, then start the database and the application:
 
    ```bash
    docker compose up -d --build --wait
@@ -35,8 +36,38 @@ The application is packaged as a WAR and runs in Tomcat 11 in Docker, next to th
 
 ## REST API
 
-The application serves a REST API on `http://localhost:8080`. See [REST.md](REST.md) for
-authentication, errors, and every endpoint with a request and response example.
+The application serves a REST API on `http://localhost:8080`. Its documentation is generated from the code and is
+available with the `local` and `dev` profiles, without a token:
+
+| URL | Contents |
+|---|---|
+| `http://localhost:8080/swagger-ui.html` | Swagger UI: every endpoint with its rules, examples and errors. |
+| `http://localhost:8080/v3/api-docs` | The same documentation as OpenAPI JSON. |
+
+To call protected endpoints from Swagger UI:
+
+1. Send `POST /auth/login` with the username and password of a [seed user](#seed-users).
+2. Copy `accessToken` from the response.
+3. Click **Authorize** and paste it, without the word `Bearer`.
+
+The token decides which endpoints you can call (see [Access rules](#access-rules)).
+
+To use the API in Postman, choose **Import** and paste the `/v3/api-docs` URL. Import again after the API changes.
+
+### Access rules
+
+Every user is either a trainee or a trainer. There is no admin role, so nobody can change another user's profile.
+
+| Access | Endpoints |
+|---|---|
+| No token | `POST /auth/login`, `POST /trainees`, `POST /trainers` |
+| Any token | `POST /auth/logout`, which logs out the token's user |
+| Only the profile's owner | `DELETE /trainees` and every `/trainees/{id}` and `/trainers/{id}` endpoint |
+| Any trainee | `GET /trainees`, `POST /trainees/trainings`, `GET /trainings/training-types` |
+| Any trainer | `GET /trainers`, `GET /trainers/not-assigned`, `POST /trainers/trainings`, `POST /trainings` |
+
+`{id}` is the id of the trainee or trainer profile, not the user id stored in the token. The application loads the
+profile and compares its user with the token's user. A token with the wrong role or of another user gets `403`.
 
 ## Database
 
@@ -53,13 +84,28 @@ and port come from `.env`:
 | `DB_PORT` | `5432` |
 | `SERVER_PORT` | `8080` |
 | `DEBUG_PORT` | `5005` |
+| `JWT_SECRET` | random value for local use |
 
 `DB_PORT`, `SERVER_PORT` and `DEBUG_PORT` are the ports published on `localhost`.
 
-The application reads the `DB_*` variables from its environment and falls back to the values
-above when they are not set. `compose.yaml` passes them to the Tomcat container. It sets
-`DB_HOST=postgres` and `DB_PORT=5432` there, so Tomcat reaches the database over the
-Compose network.
+The default configuration reads the `DB_*` variables from its environment and has no fallback values.
+The `local` and `dev` profiles set the connection in their own files (see [Profiles](#profiles)).
+
+`compose.yaml` runs the `gym-app` container with the `local` profile and sets `DB_HOST=postgres`, so the application
+reaches the database over the Compose network. With this profile the application uses the hardcoded database name,
+user, password and JWT secret, not the values from `.env`. If you change the `DB_*` values in `.env`, change
+`application-local.yaml` too.
+
+`JWT_SECRET` signs the access tokens and must be at least 32 characters long. Without a profile it has no default:
+the application does not start without it. The value in `.env` is in the repository, so use it only for local development.
+
+To run the application outside Docker, start only the database and run the jar on the host with the `local`
+profile:
+
+```bash
+docker compose up -d --wait postgres
+java -jar target/gym.jar --spring.profiles.active=local
+```
 
 ### Schema and data
 
@@ -83,51 +129,141 @@ docker compose up -d --wait
 
 `docker compose stop` and `docker compose start` keep the existing data.
 
+### Seed users
+
+`02_data.sql` contains only BCrypt hashes. The passwords, for local use only:
+
+| Username | Password | Role |
+|---|---|---|
+| `John_Smith` | `u1eg#UEoOe` | trainee |
+| `John_Smith_1` | `6Zvz!FttA4` | trainee |
+| `Mia_Wong` | `IJq7pIX@Ht` | trainee |
+| `Kate_Green` | `0AoH%s1VFo` | trainee |
+| `Anna_Lee` | `afJ8UpZ*uZ` | trainer |
+| `Mark_Brown` | `HHK3fAZ-mb` | trainer |
+| `Sara_Connor` | `Jb0k5n=SLq` | trainer |
+| `Leo_Stone` | `Qm7t+v2XpL` | trainer |
+
+### Schema validation
+
 Hibernate doesn't change the schema. On start it checks that the entities match the tables
-(`hibernate.hbm2ddl.database-action=validate`) and fails if they don't.
+(`spring.jpa.hibernate.ddl-auto: validate`) and fails if they don't.
 
 ## Configuration
 
-`src/main/resources/application.properties`. All properties are required: the app fails
-to start if one is missing.
+`src/main/resources/application.yaml`. Spring Boot binds each section to a record annotated
+with `@ConfigurationProperties` in `gym.configuration`. `@ConfigurationPropertiesScan` on
+`GymApplication` registers these records as beans. Any property can also be set by an
+environment variable, e.g. `SERVER_PORT` sets `server.port`.
 
 | Property | Default value | Meaning |
 |---|---|---|
+| `server.port` | `${SERVER_PORT:8080}` | Port of the embedded Tomcat. |
+| `spring.datasource.*` | see file | Database connection, built from the `DB_*` variables above. |
 | `validation.training-duration-minutes-min` | `15` | Shortest allowed training, in minutes. |
 | `validation.schedule-gap-minutes-min` | `15` | How many minutes from now a training can start at the earliest. |
 | `validation.min-trainee-age` | `5` | Youngest allowed trainee age, in years. |
 | `validation.password-min-length` | `10` | Shortest allowed password. |
-| `db.driver`, `db.url`, `db.user`, `db.password` | see file | Database connection, built from the variables above. |
-| `hibernate.entity-package` | `gym.data` | Package scanned for entities. |
-| `hibernate.hbm2ddl.database-action` | `validate` | What Hibernate does with the schema on start. |
-| `hibernate.physical-naming-strategy` | snake case | How Hibernate maps entity and field names to tables and columns. |
+| `validation.password-max-length` | `64` | Longest allowed password. |
+| `security.jwt-secret` | `${JWT_SECRET}` | Key that signs the access tokens. |
+| `security.token-lifetime` | `15m` | How long an access token is valid. |
+| `security.max-failed-attempts` | `3` | Wrong passwords in a row that lock the user and stop all the user's tokens. |
+| `security.attempt-window` | `15m` | A failure later than this after the previous one starts the count again. |
+| `security.lock-duration` | `5m` | How long a locked user cannot log in. |
+| `cors.allowed-origins` | `${CORS_ALLOWED_ORIGINS}` | Websites that may call the API from a browser, separated by commas. |
+| `cors.allowed-methods` | see file | HTTP methods allowed from those websites. |
+| `cors.allowed-headers` | see file | Request headers allowed from those websites. |
+| `problem-detail.type-base-uri` | `${PROBLEM_TYPE_BASE_URI}` | Base of the `type` URI in error responses. |
+| `springdoc.*` | see file | API documentation. Off by default, on in the `local` and `dev` profiles. |
+| `spring.datasource.hikari.connection-timeout` | `5000` | How long to wait for a database connection, in milliseconds. |
+| `spring.jdbc.template.query-timeout` | `database-health.response-time-max` | Time limit for each health check query. |
+| `database-health.response-time-max` | `1s` | Slowest database response that still counts as healthy. Use whole seconds. |
+| `management.*` | see file | Which Actuator endpoints are exposed, how much detail they show, and support for `@Timed`. |
+| `spring.jpa.open-in-view` | `false` | Keeps the Hibernate session inside the service transaction instead of the whole request. |
+| `spring.jpa.hibernate.ddl-auto` | `validate` | What Hibernate does with the schema on start. |
 
-The port and the path prefix aren't application properties. Tomcat owns them: the port is
-published by `compose.yaml` (`SERVER_PORT`), and the path is empty because the WAR is `ROOT.war`.
+Embedded Tomcat is configured with `server.*` properties (for example
+`server.tomcat.threads.max`). Spring Boot binds them to `ServerProperties` and applies them to
+Tomcat before it starts.
 
 `RequestValidationTest` doesn't read this file: it sets the same limits in code. If you change a
 `validation.*` value, change it in the test too.
 
+### Profiles
+
+`application.yaml` holds the defaults for stage and prod. They have no profile file: secrets, the database
+connection, `CORS_ALLOWED_ORIGINS` and `PROBLEM_TYPE_BASE_URI` come from environment variables, and the
+application does not start when one is missing. Health details are hidden.
+
+`application-local.yaml` and `application-dev.yaml` override the defaults:
+
+| Setting | `local` | `dev` | stage, prod |
+|---|---|---|---|
+| Database connection | `gym` as `gym_user`, hardcoded; host from `DB_HOST`, default `localhost` | `gym_dev` as `gym_dev_user`, hardcoded | `DB_*` variables |
+| `security.jwt-secret` | hardcoded | hardcoded, different | `JWT_SECRET` |
+| `security.token-lifetime` | `8h` | `15m` | `15m` |
+| `security.attempt-window` | `1m` | `15m` | `15m` |
+| `security.lock-duration` | `1m` | `5m` | `5m` |
+| `cors.allowed-origins` | `http://localhost:3000` | `http://localhost:3000` | `CORS_ALLOWED_ORIGINS` |
+| `problem-detail.type-base-uri` | `http://localhost:8080/problems/` | `http://localhost:8080/problems/` | `PROBLEM_TYPE_BASE_URI` |
+| Health details | shown | shown | hidden |
+| API documentation | on | on | off |
+| Hibernate SQL in `logs/gym.log` | yes | yes | no |
+
+Choose the profile with `--spring.profiles.active=local` or the `SPRING_PROFILES_ACTIVE` variable. There is no
+default profile, so a forgotten setting never runs stage or prod with hardcoded secrets.
+
+## Monitoring
+
+Spring Boot Actuator exposes these endpoints. They don't require a token.
+
+| Endpoint | Contents |
+|---|---|
+| `/actuator/health` | Overall status and the result of each check. Returns `503` when any check is `DOWN`. |
+| `/actuator/metrics` | Names of all metrics. Add `/<name>` to see one. |
+| `/actuator/prometheus` | All metrics in the Prometheus format. |
+
+Custom health checks:
+
+| Check | `DOWN` when |
+|---|---|
+| `databaseTables` | A table the application needs is missing. |
+| `trainingTypes` | The `training_type` table has no rows. |
+| `databaseResponseTime` | A simple query takes longer than `database-health.response-time-max`. |
+
+When the database is unreachable, each database check waits for
+`spring.datasource.hikari.connection-timeout`, so the endpoint answers after about 20 seconds.
+
+Custom metrics, recorded while the application handles requests:
+
+| Metric | Type | Labels | Meaning |
+|---|---|---|---|
+| `gym_registrations_total` | Counter | `role` | Registered trainees and trainers. |
+| `gym_authentication_failures_total` | Counter | none | Rejected login attempts. |
+| `gym_training_scheduling_seconds` | Timer | `class`, `method`, `exception` | Time taken to schedule a training. `exception` is `none` on success. |
+
+`gym_training_scheduling_seconds` is recorded by the `@Timed` annotation on `TrainingService.addTraining`. It appears
+after the first call.
+
+Counters start from zero when the application restarts.
+
 ## Logging
 
-Application logs go to the console (`docker logs gym-tomcat`) and to `logs/gym.log`. Hibernate
-SQL statements go only to `logs/gym.log`. Logging is configured in
-`src/main/resources/logback.xml`.
+Application logs go to the console (`docker logs gym-app`) and to `logs/gym.log`. Hibernate
+SQL statements are logged only with the `local` and `dev` profiles, and only to `logs/gym.log`. Logging is
+configured in `src/main/resources/logback-spring.xml`.
 
-`compose.yaml` mounts the project's `logs/` folder as Tomcat's `logs/` folder. That folder holds
-`gym.log` and Tomcat's own logs: `catalina.<date>.log`, `localhost.<date>.log` and the access log.
+`compose.yaml` mounts the project's `logs/` folder as the application's `logs/` folder.
 
 ## Build
 
-Compile, run the tests and package the WAR:
+Compile, run the tests and package the executable jar:
 
 ```bash
 mvn package
 ```
 
-The WAR is written to `target/ROOT.war`. Its dependencies are in `WEB-INF/lib`, except the
-Servlet API, which Tomcat provides (`provided` scope). The application has no `main` method and
-no `web.xml`. It runs only in a servlet container.
+The jar is written to `target/gym.jar`. It contains all dependencies and embedded Tomcat.
 
 Build without running the tests:
 
@@ -137,12 +273,21 @@ mvn package -DskipTests
 
 ## Tests
 
-The tests are unit tests and don't need the database.
+Unit tests are named `*Test` and don't need Docker or the database. Integration tests are named `*IT`.
+They cover the controllers and repositories and need a running Docker, but not `docker compose`:
+Testcontainers starts temporary `postgres:19` containers with the schema from `db/01_schema.sql`
+and removes them after the run.
 
-Run all tests:
+Run the unit tests:
 
 ```bash
 mvn test
+```
+
+Run the unit and integration tests:
+
+```bash
+mvn verify
 ```
 
 Run one test class:
@@ -151,23 +296,30 @@ Run one test class:
 mvn test -Dtest=TraineeServiceTest
 ```
 
+Run one integration test class, without the unit tests:
+
+```bash
+mvn verify -Dtest=NoUnitTests "-Dsurefire.failIfNoSpecifiedTests=false" "-Dit.test=TraineeControllerIT"
+```
+
 Run one test method:
 
 ```bash
 mvn test -Dtest=TraineeServiceTest#switchActive_activeUser_deactivates
 ```
 
-Test reports are written to `target/surefire-reports/`.
+Test reports are written to `target/surefire-reports/` (unit tests) and `target/failsafe-reports/`
+(integration tests).
 
 ## Debug
 
 Any JVM debugger that supports remote attach works.
 
-Application: Tomcat runs with `catalina.sh jpda run` and always listens for a debugger on port
-**5005** (`DEBUG_PORT`). It doesn't wait for one. Attach to `localhost:5005` while the
-containers are running.
+Application: in Docker the JVM starts with a JDWP agent (`JAVA_TOOL_OPTIONS` in `compose.yaml`)
+and always listens for a debugger on port **5005** (`DEBUG_PORT`). It doesn't wait for one.
+Attach to `localhost:5005` while the containers are running.
 
-Tests: this command waits until a debugger attaches on port **5005**. Stop the Tomcat
+Tests: this command waits until a debugger attaches on port **5005**. Stop the `gym-app`
 container first, or change `DEBUG_PORT`, because both use the same port.
 
 ```bash

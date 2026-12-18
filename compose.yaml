@@ -16,24 +16,25 @@ services:
       timeout: 5s
       retries: 15
 
-  tomcat:
+  app:
     build:
       context: .
-      dockerfile: docker/tomcat/Dockerfile
-    container_name: gym-tomcat
+      dockerfile: docker/app/Dockerfile
+    container_name: gym-app
     depends_on:
       postgres:
         condition: service_healthy
     environment:
+      SPRING_PROFILES_ACTIVE: local
       DB_HOST: postgres
       DB_PORT: 5432
       DB_NAME: ${DB_NAME}
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
-      JPDA_ADDRESS: "*:5005"
-    command: ["catalina.sh", "jpda", "run"]
+      JWT_SECRET: ${JWT_SECRET}
+      JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
     ports:
       - "${SERVER_PORT}:8080"
       - "${DEBUG_PORT}:5005"
     volumes:
-      - ./logs:/usr/local/tomcat/logs
+      - ./logs:/app/logs

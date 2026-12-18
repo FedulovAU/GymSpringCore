@@ -16,7 +16,10 @@ public class UsernameGenerator {
 
     public UsernameGenerationResult generate(String firstName, String lastName) {
         String baseUsername = firstName + "_" + lastName;
-        int suffix = userRepository.findMaxUsernameSuffix(baseUsername).map(max -> max + 1).orElse(0);
+        int suffix = userRepository.findFirstByBaseUsernameOrderByUsernameSuffixDesc(baseUsername)
+                .map(UserEntity::getUsernameSuffix)
+                .map(max -> max + 1)
+                .orElse(0);
         String username = suffix == 0 ? baseUsername : baseUsername + "_" + suffix;
         return new UsernameGenerationResult(username, baseUsername, suffix);
     }

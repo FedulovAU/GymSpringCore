@@ -4,21 +4,25 @@ import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
-import gym.dto.request.Credentials;
 import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
-import gym.dto.response.TraineeRegistration;
 import gym.enums.Role;
+import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.UserRepository;
-import gym.service.exception.AuthenticationException;
+import gym.service.exception.CannotRegisterTraineeException;
+import gym.service.exception.IncorrectCurrentPasswordException;
+import gym.service.exception.ProfileAccessDeniedException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
 import gym.service.mapper.GymMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.resilience.annotation.Retryable;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,8 +38,8 @@ public class TraineeService {
     private final UserRepository userRepository;
     private final UsernameGenerator usernameGenerator;
     private final PasswordGenerator passwordGenerator;
-    private final AuthenticationService authenticationService;
     private final GymMapper gymMapper;
+    private final GymMetrics gymMetrics;
 
     public TraineeService(
             TraineeRepository traineeRepository,
@@ -43,50 +47,61 @@ public class TraineeService {
             UserRepository userRepository,
             UsernameGenerator usernameGenerator,
             PasswordGenerator passwordGenerator,
-            AuthenticationService authenticationService,
-            GymMapper gymMapper) {
+            GymMapper gymMapper,
+            GymMetrics gymMetrics) {
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
         this.userRepository = userRepository;
         this.usernameGenerator = usernameGenerator;
         this.passwordGenerator = passwordGenerator;
-        this.authenticationService = authenticationService;
         this.gymMapper = gymMapper;
+        this.gymMetrics = gymMetrics;
     }
 
+    @Retryable(includes = CannotRegisterTraineeException.class, maxRetries = 3, delay = 50, jitter = 25)
     @Transactional
-    public TraineeRegistration createTrainee(CreateTrainee request) {
+    public Trainee createTrainee(CreateTrainee request) {
         var usernameResult = usernameGenerator.generate(request.firstName(), request.lastName());
-        String password = passwordGenerator.generate();
-        var traineeEntity = gymMapper.toTraineeEntity(request, usernameResult, password);
-        traineeEntity = traineeRepository.save(traineeEntity);
+        var passwordHash = passwordGenerator.generate();
+        var traineeEntity = gymMapper.toTraineeEntity(request, usernameResult, passwordHash);
+        try {
+            traineeEntity = traineeRepository.save(traineeEntity);
+        } catch (DataIntegrityViolationException exception) {
+            throw new CannotRegisterTraineeException("Trainee cannot be registered. Please try again.", exception);
+        }
 
+        gymMetrics.countRegistration(Role.TRAINEE);
         log.info("createTrainee completed, traineeId={}.", traineeEntity.getId());
-        return gymMapper.toTraineeRegistration(traineeEntity);
+        return gymMapper.toTrainee(traineeEntity);
     }
 
+    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional(readOnly = true)
-    public Optional<Trainee> findByUsername(Credentials credentials, String username) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
-
+    public Optional<Trainee> findByUsername(String username) {
         return traineeRepository.findByUsername(username).map(gymMapper::toTrainee);
     }
 
+    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
-    public void changePassword(Credentials credentials, Long id, ChangePassword request) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
+    public void changePassword(Long userId, Long id, ChangePassword request) {
+        userRepository.lockById(userId);
+        TraineeEntity trainee = getOwnedTrainee(userId, id);
+        if (!passwordGenerator.matches(request.currentPassword(), trainee.getUser().getPassword())) {
+            throw new IncorrectCurrentPasswordException("Current password is incorrect.");
+        }
 
-        TraineeEntity trainee = getOwnedTrainee(credentials, id);
-        var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), request);
+        var passwordHash = passwordGenerator.encode(request.newPassword());
+        int tokenVersion = trainee.getUser().getTokenVersion() + 1;
+        var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), passwordHash, tokenVersion);
         userRepository.save(updatedUser);
         log.info("changePassword completed, traineeId={}.", trainee.getId());
     }
 
+    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
-    public Trainee updateTrainee(Credentials credentials, Long id, UpdateTrainee request) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
-
-        TraineeEntity trainee = getOwnedTrainee(credentials, id);
+    public Trainee updateTrainee(Long userId, Long id, UpdateTrainee request) {
+        userRepository.lockById(userId);
+        TraineeEntity trainee = getOwnedTrainee(userId, id);
         var updatedTrainee = gymMapper.toUpdatedTrainee(trainee, request);
         updatedTrainee = traineeRepository.save(updatedTrainee);
 
@@ -94,11 +109,11 @@ public class TraineeService {
         return gymMapper.toTrainee(updatedTrainee);
     }
 
+    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
-    public Trainee updateAssignedTrainers(Credentials credentials, Long id, UpdateAssignedTrainers request) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
-
-        TraineeEntity trainee = getOwnedTrainee(credentials, id);
+    public Trainee updateAssignedTrainers(Long userId, Long id, UpdateAssignedTrainers request) {
+        userRepository.lockById(userId);
+        TraineeEntity trainee = getOwnedTrainee(userId, id);
         List<TrainerEntity> trainers = trainerRepository.findAllByIds(request.trainerIds());
         if (trainers.size() != request.trainerIds().size()) {
             throw new ProfileNotFoundException("Trainer not found.");
@@ -116,37 +131,40 @@ public class TraineeService {
         return gymMapper.toTrainee(trainee);
     }
 
+    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
-    public boolean switchActive(Credentials credentials, Long id) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
-
-        TraineeEntity trainee = getOwnedTrainee(credentials, id);
+    public boolean switchActive(Long userId, Long id) {
+        userRepository.lockById(userId);
+        TraineeEntity trainee = getOwnedTrainee(userId, id);
         boolean isActive = !trainee.getUser().isActive();
-        var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), isActive);
+        int tokenVersion = trainee.getUser().getTokenVersion() + 1;
+        var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), isActive, tokenVersion);
         userRepository.save(updatedUser);
         log.info("switchActive completed, traineeId={}, isActive={}.", trainee.getId(), isActive);
         return isActive;
     }
 
+    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
-    public void deleteProfile(Credentials credentials, String username) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
-        if (!username.equals(credentials.username())) {
-            throw new AuthenticationException("Credentials do not belong to the trainee.");
-        }
-
+    public void deleteProfile(Long userId, String username) {
+        userRepository.lockById(userId);
         TraineeEntity trainee = traineeRepository.findByUsername(username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
+        requireOwner(userId, trainee);
         traineeRepository.delete(trainee);
         log.info("deleteProfile completed, traineeId={}.", trainee.getId());
     }
 
-    private TraineeEntity getOwnedTrainee(Credentials credentials, Long id) {
+    private TraineeEntity getOwnedTrainee(Long userId, Long id) {
         TraineeEntity trainee = traineeRepository.findById(id)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
-        if (!trainee.getUser().getUsername().equals(credentials.username())) {
-            throw new AuthenticationException("Credentials do not belong to the trainee.");
-        }
+        requireOwner(userId, trainee);
         return trainee;
+    }
+
+    private static void requireOwner(Long userId, TraineeEntity trainee) {
+        if (!trainee.getUser().getId().equals(userId)) {
+            throw new ProfileAccessDeniedException("Profile does not belong to the caller.");
+        }
     }
 }

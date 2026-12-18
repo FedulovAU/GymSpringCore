@@ -1,11 +1,9 @@
 package gym.configuration;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
+import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.net.URI;
 
-@Component
-public record ProblemDetailConfigurationProperties(
-        @Value("${problem-detail.type-base-uri}") URI typeBaseUri) {
+@ConfigurationProperties("problem-detail")
+public record ProblemDetailConfigurationProperties(URI typeBaseUri) {
 }

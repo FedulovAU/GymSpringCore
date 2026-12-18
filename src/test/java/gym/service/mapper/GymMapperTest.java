@@ -6,21 +6,18 @@ import gym.data.TrainingEntity;
 import gym.data.TrainingTypeEntity;
 import gym.data.UserEntity;
 import gym.dto.request.AddTraining;
-import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.CreateTrainer;
-import gym.dto.request.Credentials;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainee;
-import gym.dto.response.TraineeRegistration;
 import gym.dto.response.Trainer;
-import gym.dto.response.TrainerRegistration;
 import gym.dto.response.Trainers;
 import gym.dto.response.Training;
 import gym.dto.response.TrainingTypeReference;
 import gym.dto.response.TrainingTypes;
 import gym.dto.response.Trainings;
+import gym.enums.Role;
 import gym.enums.TrainingType;
 import gym.service.helper.UsernameGenerator.UsernameGenerationResult;
 import org.junit.jupiter.api.Test;
@@ -51,6 +48,7 @@ class GymMapperTest {
         user.setPassword("secret12345");
         user.setActive(true);
         user.setUsername("John_Smith");
+        user.setRole(Role.TRAINEE);
         user.setBaseUsername("John_Smith");
         user.setUsernameSuffix(0);
         return user;
@@ -63,6 +61,7 @@ class GymMapperTest {
         user.setPassword("secret67890");
         user.setActive(false);
         user.setUsername("Anna_Lee");
+        user.setRole(Role.TRAINER);
         user.setBaseUsername("Anna_Lee");
         user.setUsernameSuffix(0);
         return user;
@@ -117,27 +116,6 @@ class GymMapperTest {
         var expectedTrainees = List.of(expectedTrainee);
         var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, expectedTrainees);
         assertEquals(expectedTrainer, mapper.toTrainer(trainer));
-        verify(trainer.getSpecialization()).getTrainingType();
-    }
-
-    @Test
-    void toTraineeRegistration_mapsProfileAndCredentials() {
-        var trainee = johnTrainee();
-
-        var expectedTrainee = new Trainee(1L, "John_Smith", "John", "Smith", BIRTH_DATE, "1 Main St", List.of());
-        var expectedCredentials = new Credentials("John_Smith", "secret12345");
-        var expectedRegistration = new TraineeRegistration(expectedTrainee, expectedCredentials);
-        assertEquals(expectedRegistration, mapper.toTraineeRegistration(trainee));
-    }
-
-    @Test
-    void toTrainerRegistration_mapsProfileAndCredentials() {
-        var trainer = annaTrainer();
-
-        var expectedTrainer = new Trainer(2L, "Anna_Lee", "Anna", "Lee", TrainingType.CROSSFIT, List.of());
-        var expectedCredentials = new Credentials("Anna_Lee", "secret67890");
-        var expectedRegistration = new TrainerRegistration(expectedTrainer, expectedCredentials);
-        assertEquals(expectedRegistration, mapper.toTrainerRegistration(trainer));
         verify(trainer.getSpecialization()).getTrainingType();
     }
 
@@ -248,14 +226,30 @@ class GymMapperTest {
         var user = johnUser();
         user.setId(10L);
 
-        UserEntity result = mapper.toUpdatedUser(user, false);
+        UserEntity result = mapper.toUpdatedUser(user, false, 5);
 
         assertThat(result).isNotSameAs(user);
         assertThat(result.isActive()).isFalse();
+        assertThat(result.getTokenVersion()).isEqualTo(5);
         assertThat(result.getId()).isEqualTo(10L);
         assertThat(result.getUsername()).isEqualTo("John_Smith");
         assertThat(result.getPassword()).isEqualTo("secret12345");
         assertThat(user.isActive()).isTrue();
+    }
+
+    @Test
+    void toUserWithTokenVersion_copiesUserWithNewVersionAndLeavesOriginalUntouched() {
+        var user = johnUser();
+        user.setId(10L);
+
+        UserEntity result = mapper.toUserWithTokenVersion(user, 5);
+
+        assertThat(result).isNotSameAs(user);
+        assertThat(result.getId()).isEqualTo(10L);
+        assertThat(result.getTokenVersion()).isEqualTo(5);
+        assertThat(result.getPassword()).isEqualTo("secret12345");
+        assertThat(result.isActive()).isTrue();
+        assertThat(user.getTokenVersion()).isZero();
     }
 
     @Test
@@ -278,15 +272,16 @@ class GymMapperTest {
     void toUpdatedUser_copiesUserWithNewPasswordAndLeavesOriginalUntouched() {
         var user = johnUser();
         user.setId(10L);
-        var request = new ChangePassword("newPassword1");
 
-        UserEntity result = mapper.toUpdatedUser(user, request);
+        UserEntity result = mapper.toUpdatedUser(user, "newHash", 5);
 
         assertThat(result).isNotSameAs(user);
         assertThat(result.getId()).isEqualTo(10L);
         assertThat(result.getFirstName()).isEqualTo("John");
         assertThat(result.getLastName()).isEqualTo("Smith");
-        assertThat(result.getPassword()).isEqualTo("newPassword1");
+        assertThat(result.getPassword()).isEqualTo("newHash");
+        assertThat(result.getRole()).isEqualTo(Role.TRAINEE);
+        assertThat(result.getTokenVersion()).isEqualTo(5);
         assertThat(result.isActive()).isTrue();
         assertThat(result.getUsername()).isEqualTo("John_Smith");
         assertThat(result.getBaseUsername()).isEqualTo("John_Smith");

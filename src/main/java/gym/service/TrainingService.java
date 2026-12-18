@@ -4,21 +4,22 @@ import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
 import gym.dto.request.AddTraining;
-import gym.dto.request.Credentials;
 import gym.dto.request.TraineeTrainingsFilter;
 import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.response.Training;
 import gym.dto.response.TrainingTypes;
 import gym.dto.response.Trainings;
-import gym.enums.Role;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingRepository;
 import gym.repository.TrainingTypeRepository;
+import gym.repository.UserRepository;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
+import io.micrometer.core.annotation.Timed;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,7 +33,7 @@ public class TrainingService {
     private final TraineeRepository traineeRepository;
     private final TrainerRepository trainerRepository;
     private final TrainingTypeRepository trainingTypeRepository;
-    private final AuthenticationService authenticationService;
+    private final UserRepository userRepository;
     private final GymMapper gymMapper;
 
     public TrainingService(
@@ -40,20 +41,22 @@ public class TrainingService {
             TraineeRepository traineeRepository,
             TrainerRepository trainerRepository,
             TrainingTypeRepository trainingTypeRepository,
-            AuthenticationService authenticationService,
+            UserRepository userRepository,
             GymMapper gymMapper) {
         this.trainingRepository = trainingRepository;
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
         this.trainingTypeRepository = trainingTypeRepository;
-        this.authenticationService = authenticationService;
+        this.userRepository = userRepository;
         this.gymMapper = gymMapper;
     }
 
+    @Timed(value = "gym.training.scheduling", description = "Time taken to schedule a training.")
+    @PreAuthorize("hasRole('TRAINER')")
     @Transactional
-    public Training addTraining(Credentials credentials, AddTraining request) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINER);
-
+    public Training addTraining(AddTraining request) {
+        userRepository.lockByTrainerId(request.trainerId());
+        userRepository.lockByTraineeId(request.traineeId());
         TraineeEntity trainee = getActiveTrainee(request.traineeId());
         TrainerEntity trainer = getActiveTrainer(request.trainerId());
         if (!trainee.getTrainers().contains(trainer)) {
@@ -71,26 +74,23 @@ public class TrainingService {
         return gymMapper.toTraining(training);
     }
 
+    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional(readOnly = true)
-    public Trainings getTraineeTrainings(Credentials credentials, TraineeTrainingsFilter filter) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINEE);
-
+    public Trainings getTraineeTrainings(TraineeTrainingsFilter filter) {
         var trainings = trainingRepository.findTraineeTrainings(filter);
         return gymMapper.toTrainings(trainings);
     }
 
+    @PreAuthorize("hasRole('TRAINER')")
     @Transactional(readOnly = true)
-    public Trainings getTrainerTrainings(Credentials credentials, TrainerTrainingsFilter filter) {
-        authenticationService.requireValidCredentials(credentials, Role.TRAINER);
-
+    public Trainings getTrainerTrainings(TrainerTrainingsFilter filter) {
         var trainings = trainingRepository.findTrainerTrainings(filter);
         return gymMapper.toTrainings(trainings);
     }
 
+    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional(readOnly = true)
-    public TrainingTypes getTrainingTypes(Credentials credentials, Role role) {
-        authenticationService.requireValidCredentials(credentials, role);
-
+    public TrainingTypes getTrainingTypes() {
         var trainingTypes = trainingTypeRepository.findAll();
         return gymMapper.toTrainingTypes(trainingTypes);
     }

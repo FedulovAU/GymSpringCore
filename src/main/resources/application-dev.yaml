@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://localhost:5432/gym_dev?logServerErrorDetail=false
+    username: gym_dev_user
+    password: gym_dev_pass
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+security:
+  jwt-secret: dev-jwt-secret-not-for-real-use-9876543210
+
+cors:
+  allowed-origins: http://localhost:3000
+
+problem-detail:
+  type-base-uri: http://localhost:8080/problems/
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

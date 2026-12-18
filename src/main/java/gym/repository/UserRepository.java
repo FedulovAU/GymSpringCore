@@ -1,46 +1,47 @@
 package gym.repository;
 
 import gym.data.UserEntity;
-import org.hibernate.Session;
-import org.hibernate.SessionFactory;
-import org.springframework.stereotype.Repository;
+import jakarta.persistence.LockModeType;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Optional;
 
-@Repository
-public class UserRepository {
-
-    private final SessionFactory sessionFactory;
-
-    public UserRepository(SessionFactory sessionFactory) {
-        this.sessionFactory = sessionFactory;
-    }
-
-    public UserEntity save(UserEntity user) {
-        Session session = sessionFactory.getCurrentSession();
-        if (user.getId() == null && !session.contains(user)) {
-            session.persist(user);
-            return user;
-        }
-        return session.merge(user);
-    }
+public interface UserRepository extends JpaRepository<UserEntity, Long> {
 
     @Transactional(readOnly = true)
-    public Optional<UserEntity> findByUsername(String username) {
-        return sessionFactory.getCurrentSession()
-                .createSelectionQuery("select u from UserEntity u where u.username = :username", UserEntity.class)
-                .setParameter("username", username)
-                .uniqueResultOptional();
-    }
+    Optional<UserEntity> findByUsername(String username);
 
-    public Optional<Integer> findMaxUsernameSuffix(String baseUsername) {
-        Integer maxSuffix = sessionFactory.getCurrentSession()
-                .createSelectionQuery(
-                        "select max(u.usernameSuffix) from UserEntity u where u.baseUsername = :baseUsername",
-                        Integer.class)
-                .setParameter("baseUsername", baseUsername)
-                .getSingleResult();
-        return Optional.ofNullable(maxSuffix);
-    }
+    Optional<UserEntity> findFirstByBaseUsernameOrderByUsernameSuffixDesc(String baseUsername);
+
+    @Transactional(readOnly = true)
+    @Query("""
+            select count(u) > 0 from UserEntity u
+            where u.id = :id and u.tokenVersion = :tokenVersion and u.isActive = true
+            """)
+    boolean existsActiveByIdAndTokenVersion(Long id, int tokenVersion);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserEntity u where u.id = :id")
+    Optional<UserEntity> lockById(Long id);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from UserEntity u where u.username = :username")
+    Optional<UserEntity> lockByUsername(String username);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select u from UserEntity u
+            where u.id = (select t.user.id from TraineeEntity t where t.id = :traineeId)
+            """)
+    Optional<UserEntity> lockByTraineeId(Long traineeId);
+
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("""
+            select u from UserEntity u
+            where u.id = (select t.user.id from TrainerEntity t where t.id = :trainerId)
+            """)
+    Optional<UserEntity> lockByTrainerId(Long trainerId);
 }
