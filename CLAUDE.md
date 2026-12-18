@@ -38,6 +38,17 @@ Spring Boot 4 (embedded Tomcat), Spring Data JPA (Hibernate 7), PostgreSQL, JDK 
 ## REST
 1. Don't return trace id in responses. Only in Error details.
 
+## Authorization
+
+There is no admin role yet, only `TRAINEE` and `TRAINER`. Update this section when one is introduced.
+
+1. Every service method behind a trainee, trainer or training endpoint, except registration,
+   has `@PreAuthorize("hasRole('...')")`.
+2. Only the owner can change or delete a profile. The controller passes `@CurrentUserId long userId` to the service,
+   which compares it with the profile's `user.id` (see `getOwnedTrainee`, `getOwnedTrainer`)
+   and throws `ProfileAccessDeniedException`.
+3. `{id}` in a path is the trainee or trainer id, not the user id from the token. Never compare the two directly.
+4. Profile and training lookups, `POST /trainings` and `GET /trainers/not-assigned` check only the role, not the owner.
 
 ## Project patterns
 

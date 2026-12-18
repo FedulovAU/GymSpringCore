@@ -50,9 +50,24 @@ To call protected endpoints from Swagger UI:
 2. Copy `accessToken` from the response.
 3. Click **Authorize** and paste it, without the word `Bearer`.
 
-Trainee and trainer endpoints need tokens of different users.
+The token decides which endpoints you can call (see [Access rules](#access-rules)).
 
 To use the API in Postman, choose **Import** and paste the `/v3/api-docs` URL. Import again after the API changes.
+
+### Access rules
+
+Every user is either a trainee or a trainer. There is no admin role, so nobody can change another user's profile.
+
+| Access | Endpoints |
+|---|---|
+| No token | `POST /auth/login`, `POST /trainees`, `POST /trainers` |
+| Any token | `POST /auth/logout`, which logs out the token's user |
+| Only the profile's owner | `DELETE /trainees` and every `/trainees/{id}` and `/trainers/{id}` endpoint |
+| Any trainee | `GET /trainees`, `POST /trainees/trainings`, `GET /trainings/training-types` |
+| Any trainer | `GET /trainers`, `GET /trainers/not-assigned`, `POST /trainers/trainings`, `POST /trainings` |
+
+`{id}` is the id of the trainee or trainer profile, not the user id stored in the token. The application loads the
+profile and compares its user with the token's user. A token with the wrong role or of another user gets `403`.
 
 ## Database
 
