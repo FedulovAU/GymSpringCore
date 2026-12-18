@@ -3,14 +3,19 @@ package gym.dto.request;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import gym.service.validation.MinTraineeAge;
 import gym.service.validation.PersonName;
+import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 
 import java.time.LocalDate;
 
 public record UpdateTrainee(
+        @Schema(description = "Letters only.", requiredMode = Schema.RequiredMode.REQUIRED, example = "John")
         @PersonName(field = "First name") String firstName,
+        @Schema(description = "Letters only.", requiredMode = Schema.RequiredMode.REQUIRED, example = "Smith")
         @PersonName(field = "Last name") String lastName,
+        @Schema(example = "1999-04-12")
         @MinTraineeAge LocalDate dateOfBirth,
+        @Schema(description = "Not blank when present.", example = "9 Maple St")
         String address) {
 
     @JsonIgnore

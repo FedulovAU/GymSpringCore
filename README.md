@@ -36,8 +36,23 @@ the database.
 
 ## REST API
 
-The application serves a REST API on `http://localhost:8080`. See [REST.md](REST.md) for
-authentication, errors, and every endpoint with a request and response example.
+The application serves a REST API on `http://localhost:8080`. Its documentation is generated from the code and is
+available with the `local` and `dev` profiles, without a token:
+
+| URL | Contents |
+|---|---|
+| `http://localhost:8080/swagger-ui.html` | Swagger UI: every endpoint with its rules, examples and errors. |
+| `http://localhost:8080/v3/api-docs` | The same documentation as OpenAPI JSON. |
+
+To call protected endpoints from Swagger UI:
+
+1. Send `POST /auth/login` with the username and password of a [seed user](#seed-users).
+2. Copy `accessToken` from the response.
+3. Click **Authorize** and paste it, without the word `Bearer`.
+
+Trainee and trainer endpoints need tokens of different users.
+
+To use the API in Postman, choose **Import** and paste the `/v3/api-docs` URL. Import again after the API changes.
 
 ## Database
 
@@ -144,6 +159,7 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `cors.allowed-methods` | see file | HTTP methods allowed from those websites. |
 | `cors.allowed-headers` | see file | Request headers allowed from those websites. |
 | `problem-detail.type-base-uri` | `${PROBLEM_TYPE_BASE_URI}` | Base of the `type` URI in error responses. |
+| `springdoc.*` | see file | API documentation. Off by default, on in the `local` and `dev` profiles. |
 | `spring.datasource.hikari.connection-timeout` | `5000` | How long to wait for a database connection, in milliseconds. |
 | `spring.jdbc.template.query-timeout` | `database-health.response-time-max` | Time limit for each health check query. |
 | `database-health.response-time-max` | `1s` | Slowest database response that still counts as healthy. Use whole seconds. |
@@ -176,6 +192,7 @@ application does not start when one is missing. Health details are hidden.
 | `cors.allowed-origins` | `http://localhost:3000` | `http://localhost:3000` | `CORS_ALLOWED_ORIGINS` |
 | `problem-detail.type-base-uri` | `http://localhost:8080/problems/` | `http://localhost:8080/problems/` | `PROBLEM_TYPE_BASE_URI` |
 | Health details | shown | shown | hidden |
+| API documentation | on | on | off |
 | Hibernate SQL in `logs/gym.log` | yes | yes | no |
 
 Choose the profile with `--spring.profiles.active=local` or the `SPRING_PROFILES_ACTIVE` variable. There is no
