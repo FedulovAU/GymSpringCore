@@ -11,10 +11,10 @@ import gym.enums.Role;
 import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
+import gym.repository.UserIdView;
 import gym.repository.UserRepository;
 import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.IncorrectCurrentPasswordException;
-import gym.service.exception.ProfileAccessDeniedException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
@@ -22,7 +22,6 @@ import gym.service.mapper.GymMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.resilience.annotation.Retryable;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -75,33 +74,46 @@ public class TraineeService {
         return gymMapper.toTrainee(traineeEntity);
     }
 
-    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional(readOnly = true)
     public Optional<Trainee> findByUsername(String username) {
         return traineeRepository.findByUsername(username).map(gymMapper::toTrainee);
     }
 
-    @PreAuthorize("hasRole('TRAINEE')")
+    @Transactional(readOnly = true)
+    public Long getUserId(Long id) {
+        return traineeRepository.findUserIdByTraineeId(id)
+                .map(UserIdView::getUserId)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
+    }
+
+    @Transactional(readOnly = true)
+    public Long getUserIdByUsername(String username) {
+        return traineeRepository.findByUsername(username)
+                .map(trainee -> trainee.getUser().getId())
+                .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
+    }
+
     @Transactional
     public void changePassword(Long userId, Long id, ChangePassword request) {
-        userRepository.lockById(userId);
-        TraineeEntity trainee = getOwnedTrainee(userId, id);
+        userRepository.findLockedById(userId);
+        TraineeEntity trainee = traineeRepository.findById(id)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
         if (!passwordGenerator.matches(request.currentPassword(), trainee.getUser().getPassword())) {
             throw new IncorrectCurrentPasswordException("Current password is incorrect.");
         }
 
         var passwordHash = passwordGenerator.encode(request.newPassword());
-        int tokenVersion = trainee.getUser().getTokenVersion() + 1;
+        int tokenVersion = trainee.getUser().getAuthenticationState().getTokenVersion() + 1;
         var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), passwordHash, tokenVersion);
         userRepository.save(updatedUser);
         log.info("changePassword completed, traineeId={}.", trainee.getId());
     }
 
-    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
     public Trainee updateTrainee(Long userId, Long id, UpdateTrainee request) {
-        userRepository.lockById(userId);
-        TraineeEntity trainee = getOwnedTrainee(userId, id);
+        userRepository.findLockedById(userId);
+        TraineeEntity trainee = traineeRepository.findById(id)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
         var updatedTrainee = gymMapper.toUpdatedTrainee(trainee, request);
         updatedTrainee = traineeRepository.save(updatedTrainee);
 
@@ -109,11 +121,11 @@ public class TraineeService {
         return gymMapper.toTrainee(updatedTrainee);
     }
 
-    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
     public Trainee updateAssignedTrainers(Long userId, Long id, UpdateAssignedTrainers request) {
-        userRepository.lockById(userId);
-        TraineeEntity trainee = getOwnedTrainee(userId, id);
+        userRepository.findLockedById(userId);
+        TraineeEntity trainee = traineeRepository.findById(id)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
         List<TrainerEntity> trainers = trainerRepository.findAllByIds(request.trainerIds());
         if (trainers.size() != request.trainerIds().size()) {
             throw new ProfileNotFoundException("Trainer not found.");
@@ -131,40 +143,25 @@ public class TraineeService {
         return gymMapper.toTrainee(trainee);
     }
 
-    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
     public boolean switchActive(Long userId, Long id) {
-        userRepository.lockById(userId);
-        TraineeEntity trainee = getOwnedTrainee(userId, id);
+        userRepository.findLockedById(userId);
+        TraineeEntity trainee = traineeRepository.findById(id)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
         boolean isActive = !trainee.getUser().isActive();
-        int tokenVersion = trainee.getUser().getTokenVersion() + 1;
+        int tokenVersion = trainee.getUser().getAuthenticationState().getTokenVersion() + 1;
         var updatedUser = gymMapper.toUpdatedUser(trainee.getUser(), isActive, tokenVersion);
         userRepository.save(updatedUser);
         log.info("switchActive completed, traineeId={}, isActive={}.", trainee.getId(), isActive);
         return isActive;
     }
 
-    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional
     public void deleteProfile(Long userId, String username) {
-        userRepository.lockById(userId);
+        userRepository.findLockedById(userId);
         TraineeEntity trainee = traineeRepository.findByUsername(username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
-        requireOwner(userId, trainee);
         traineeRepository.delete(trainee);
         log.info("deleteProfile completed, traineeId={}.", trainee.getId());
-    }
-
-    private TraineeEntity getOwnedTrainee(Long userId, Long id) {
-        TraineeEntity trainee = traineeRepository.findById(id)
-                .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
-        requireOwner(userId, trainee);
-        return trainee;
-    }
-
-    private static void requireOwner(Long userId, TraineeEntity trainee) {
-        if (!trainee.getUser().getId().equals(userId)) {
-            throw new ProfileAccessDeniedException("Profile does not belong to the caller.");
-        }
     }
 }

@@ -39,17 +39,19 @@ class ActiveTokenValidatorTest {
 
     @Test
     void validate_currentTokenVersion_succeeds() {
-        when(userRepository.existsActiveByIdAndTokenVersion(USER_ID, TOKEN_VERSION)).thenReturn(true);
+        when(userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(USER_ID, TOKEN_VERSION))
+                .thenReturn(true);
 
         assertFalse(validator.validate(jwt()).hasErrors());
-        verify(userRepository).existsActiveByIdAndTokenVersion(USER_ID, TOKEN_VERSION);
+        verify(userRepository).existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(USER_ID, TOKEN_VERSION);
     }
 
     @Test
     void validate_revokedToken_fails() {
-        when(userRepository.existsActiveByIdAndTokenVersion(USER_ID, TOKEN_VERSION)).thenReturn(false);
+        when(userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(USER_ID, TOKEN_VERSION))
+                .thenReturn(false);
 
         assertTrue(validator.validate(jwt()).hasErrors());
-        verify(userRepository).existsActiveByIdAndTokenVersion(USER_ID, TOKEN_VERSION);
+        verify(userRepository).existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(USER_ID, TOKEN_VERSION);
     }
 }

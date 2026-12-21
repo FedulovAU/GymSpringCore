@@ -1,5 +1,6 @@
 package gym.service.mapper;
 
+import gym.data.AuthenticationStateEntity;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
@@ -107,39 +108,38 @@ public class GymMapper {
     }
 
     public UserEntity toUpdatedUser(UserEntity user, String passwordHash, int tokenVersion) {
-        var updatedUser = copyUser(user);
+        var updatedUser = toUserWithTokenVersion(user, tokenVersion);
         updatedUser.setPassword(passwordHash);
-        updatedUser.setTokenVersion(tokenVersion);
         return updatedUser;
     }
 
     public UserEntity toUpdatedUser(UserEntity user, boolean isActive, int tokenVersion) {
-        var updatedUser = copyUser(user);
+        var updatedUser = toUserWithTokenVersion(user, tokenVersion);
         updatedUser.setActive(isActive);
-        updatedUser.setTokenVersion(tokenVersion);
         return updatedUser;
     }
 
     public UserEntity toUserWithTokenVersion(UserEntity user, int tokenVersion) {
         var updatedUser = copyUser(user);
-        updatedUser.setTokenVersion(tokenVersion);
+        updatedUser.getAuthenticationState().setTokenVersion(tokenVersion);
         return updatedUser;
     }
 
     public UserEntity toUserWithFailedAttempts(UserEntity user, int failedAttempts, Instant lastFailedAt) {
         var updatedUser = copyUser(user);
-        updatedUser.setFailedAttempts(failedAttempts);
-        updatedUser.setLastFailedAt(lastFailedAt);
-        updatedUser.setLockedUntil(null);
+        var state = updatedUser.getAuthenticationState();
+        state.setFailedAttempts(failedAttempts);
+        state.setLastFailedAt(lastFailedAt);
+        state.setLockedUntil(null);
         return updatedUser;
     }
 
     public UserEntity toLockedUser(UserEntity user, Instant lastFailedAt, Instant lockedUntil, int tokenVersion) {
-        var updatedUser = copyUser(user);
-        updatedUser.setFailedAttempts(0);
-        updatedUser.setLastFailedAt(lastFailedAt);
-        updatedUser.setLockedUntil(lockedUntil);
-        updatedUser.setTokenVersion(tokenVersion);
+        var updatedUser = toUserWithTokenVersion(user, tokenVersion);
+        var state = updatedUser.getAuthenticationState();
+        state.setFailedAttempts(0);
+        state.setLastFailedAt(lastFailedAt);
+        state.setLockedUntil(lockedUntil);
         return updatedUser;
     }
 
@@ -148,14 +148,15 @@ public class GymMapper {
     }
 
     public GymUserDetails toUserDetails(UserEntity user) {
-        var lockedUntil = user.getLockedUntil();
+        var state = user.getAuthenticationState();
+        var lockedUntil = state.getLockedUntil();
         boolean isLocked = lockedUntil != null && lockedUntil.isAfter(Instant.now());
         return new GymUserDetails(
                 user.getId(),
                 user.getUsername(),
                 user.getPassword(),
                 user.getRole(),
-                user.getTokenVersion(),
+                state.getTokenVersion(),
                 user.isActive(),
                 isLocked);
     }
@@ -201,11 +202,24 @@ public class GymMapper {
         copy.setBaseUsername(user.getBaseUsername());
         copy.setUsernameSuffix(user.getUsernameSuffix());
         copy.setRole(user.getRole());
-        copy.setTokenVersion(user.getTokenVersion());
-        copy.setFailedAttempts(user.getFailedAttempts());
-        copy.setLastFailedAt(user.getLastFailedAt());
-        copy.setLockedUntil(user.getLockedUntil());
+        copy.setAuthenticationState(copyAuthenticationState(user.getAuthenticationState(), copy));
         return copy;
+    }
+
+    private static AuthenticationStateEntity copyAuthenticationState(AuthenticationStateEntity state, UserEntity user) {
+        var copy = toAuthenticationState(user);
+        copy.setId(state.getId());
+        copy.setTokenVersion(state.getTokenVersion());
+        copy.setFailedAttempts(state.getFailedAttempts());
+        copy.setLastFailedAt(state.getLastFailedAt());
+        copy.setLockedUntil(state.getLockedUntil());
+        return copy;
+    }
+
+    private static AuthenticationStateEntity toAuthenticationState(UserEntity user) {
+        var state = new AuthenticationStateEntity();
+        state.setUser(user);
+        return state;
     }
 
     public TraineeEntity toTraineeEntity(
@@ -223,6 +237,7 @@ public class GymMapper {
         user.setUsername(username.username());
         user.setBaseUsername(username.baseUsername());
         user.setUsernameSuffix(username.suffix());
+        user.setAuthenticationState(toAuthenticationState(user));
 
         var traineeEntity = new TraineeEntity();
         traineeEntity.setUser(user);
@@ -248,6 +263,7 @@ public class GymMapper {
         user.setUsername(username.username());
         user.setBaseUsername(username.baseUsername());
         user.setUsernameSuffix(username.suffix());
+        user.setAuthenticationState(toAuthenticationState(user));
 
         var trainerEntity = new TrainerEntity();
         trainerEntity.setUser(user);

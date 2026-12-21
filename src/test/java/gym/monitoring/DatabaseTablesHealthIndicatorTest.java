@@ -18,7 +18,7 @@ import static org.mockito.Mockito.when;
 class DatabaseTablesHealthIndicatorTest {
 
     private static final List<String> ALL_TABLES = List.of(
-            "users", "trainee", "trainer", "training", "training_type", "assigned_trainers");
+            "users", "authentication_state", "trainee", "trainer", "training", "training_type", "assigned_trainers");
     private static final List<String> INCOMPLETE_TABLES = List.of("users", "trainee", "trainer", "training");
 
     @Mock
@@ -46,7 +46,8 @@ class DatabaseTablesHealthIndicatorTest {
         var health = indicator.health();
 
         assertEquals(Status.DOWN, health.getStatus());
-        assertEquals(List.of("training_type", "assigned_trainers"), health.getDetails().get("missingTables"));
+        var missingTables = List.of("authentication_state", "training_type", "assigned_trainers");
+        assertEquals(missingTables, health.getDetails().get("missingTables"));
         verify(databaseHealthRepository).findTableNames();
     }
 }

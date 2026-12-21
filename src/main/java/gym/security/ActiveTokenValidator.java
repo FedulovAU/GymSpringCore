@@ -18,8 +18,8 @@ public class ActiveTokenValidator implements OAuth2TokenValidator<Jwt> {
     @Override
     public OAuth2TokenValidatorResult validate(Jwt token) {
         Long userId = Long.valueOf(token.getSubject());
-        Long tokenVersion = token.getClaim(TokenClaims.TOKEN_VERSION);
-        return userRepository.existsActiveByIdAndTokenVersion(userId, tokenVersion.intValue())
+        int tokenVersion = token.<Long>getClaim(TokenClaims.TOKEN_VERSION).intValue();
+        return userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(userId, tokenVersion)
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(BearerTokenErrors.invalidToken("Token is revoked."));
     }

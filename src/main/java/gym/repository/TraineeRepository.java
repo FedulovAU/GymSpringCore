@@ -13,6 +13,9 @@ public interface TraineeRepository extends JpaRepository<TraineeEntity, Long> {
     @Query("select t from TraineeEntity t join fetch t.user u where u.username = :username")
     Optional<TraineeEntity> findByUsername(String username);
 
+    @Query("select trainee.user.id as userId from TraineeEntity trainee where trainee.id = :traineeId")
+    Optional<UserIdView> findUserIdByTraineeId(Long traineeId);
+
     @Query("""
             select trainer from TrainerEntity trainer
             join fetch trainer.user u

@@ -7,13 +7,20 @@ CREATE TABLE users (
     username       VARCHAR(255) NOT NULL,
     password       VARCHAR(255) NOT NULL,
     is_active      BOOLEAN      NOT NULL DEFAULT TRUE,
-    role             VARCHAR(255) NOT NULL,
-    token_version    INTEGER      NOT NULL DEFAULT 0,
-    failed_attempts  INTEGER      NOT NULL DEFAULT 0,
-    last_failed_at   TIMESTAMP WITH TIME ZONE,
-    locked_until     TIMESTAMP WITH TIME ZONE,
+    role           VARCHAR(255) NOT NULL,
     CONSTRAINT uq_users_username     UNIQUE (username),
     CONSTRAINT uq_users_base_suffix  UNIQUE (base_username, username_suffix)
+);
+
+CREATE TABLE authentication_state (
+    id               BIGINT  GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    user_id          BIGINT  NOT NULL,
+    token_version    INTEGER NOT NULL DEFAULT 0,
+    failed_attempts  INTEGER NOT NULL DEFAULT 0,
+    last_failed_at   TIMESTAMP WITH TIME ZONE,
+    locked_until     TIMESTAMP WITH TIME ZONE,
+    CONSTRAINT uq_authentication_state_user UNIQUE (user_id),
+    CONSTRAINT fk_authentication_state_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
 );
 
 CREATE TABLE training_type (

@@ -1,11 +1,17 @@
 package gym.integration;
 
+import gym.repository.DatabaseHealthRepository;
+import gym.repository.TraineeRepository;
+import gym.repository.TrainerRepository;
+import gym.repository.TrainingRepository;
+import gym.repository.TrainingTypeRepository;
+import gym.repository.UserRepository;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestConstructor;
-import org.springframework.test.context.jdbc.Sql;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;
@@ -14,11 +20,21 @@ import java.lang.annotation.Target;
 
 @Target(ElementType.TYPE)
 @Retention(RetentionPolicy.RUNTIME)
-@SpringBootTest
+@SpringBootTest(
+        properties = ControllerIT.WITHOUT_DATABASE,
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @AutoConfigureMockMvc
-@Import({PostgresTestConfiguration.class, ApiClient.class})
+@Import({ApiClient.class, RestAssuredClient.class, TestTokens.class})
+@MockitoBean(types = {
+        DatabaseHealthRepository.class,
+        TraineeRepository.class,
+        TrainerRepository.class,
+        TrainingRepository.class,
+        TrainingTypeRepository.class,
+        UserRepository.class})
 @ActiveProfiles("test")
-@Sql("/clean.sql")
 @TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
 public @interface ControllerIT {
+    String WITHOUT_DATABASE =
+            "spring.autoconfigure.exclude=org.springframework.boot.jdbc.autoconfigure.DataSourceAutoConfiguration";
 }

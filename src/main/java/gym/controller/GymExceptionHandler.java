@@ -1,7 +1,7 @@
 package gym.controller;
 
 import gym.configuration.ProblemDetailConfigurationProperties;
-import gym.filters.TraceIdFilter;
+import gym.configuration.filters.TraceIdFilter;
 import gym.service.exception.AuthenticationRequiredException;
 import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.CannotRegisterTrainerException;
@@ -9,6 +9,7 @@ import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.IncorrectCurrentPasswordException;
 import gym.service.exception.InvalidCredentialsException;
 import gym.service.exception.ProfileNotFoundException;
+import gym.service.exception.TooManyLoginAttemptsException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -42,6 +43,13 @@ public class GymExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleInvalidCredentials(InvalidCredentialsException exception, WebRequest request) {
         var status = HttpStatus.UNAUTHORIZED;
         return problem(status, "authentication-failed", "Authentication Failed", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(TooManyLoginAttemptsException.class)
+    public ProblemDetail handleTooManyLoginAttempts(TooManyLoginAttemptsException exception, WebRequest request) {
+        var status = HttpStatus.TOO_MANY_REQUESTS;
+        var title = "Too Many Login Attempts";
+        return problem(status, "too-many-login-attempts", title, exception.getMessage(), request);
     }
 
     @ExceptionHandler(AuthenticationRequiredException.class)

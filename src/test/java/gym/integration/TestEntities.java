@@ -1,5 +1,6 @@
 package gym.integration;
 
+import gym.data.AuthenticationStateEntity;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
@@ -30,6 +31,9 @@ public final class TestEntities {
         user.setPassword("{noop}" + PASSWORD);
         user.setActive(true);
         user.setRole(role);
+        var state = new AuthenticationStateEntity();
+        state.setUser(user);
+        user.setAuthenticationState(state);
         return user;
     }
 
@@ -48,6 +52,25 @@ public final class TestEntities {
         return trainer;
     }
 
+    public static TraineeEntity traineeWithId(Long id, Long userId, String firstName, String lastName) {
+        var trainee = trainee(firstName, lastName);
+        trainee.setId(id);
+        trainee.getUser().setId(userId);
+        return trainee;
+    }
+
+    public static TrainerEntity trainerWithId(
+            Long id,
+            Long userId,
+            String firstName,
+            String lastName,
+            TrainingTypeEntity specialization) {
+        var trainer = trainer(firstName, lastName, specialization);
+        trainer.setId(id);
+        trainer.getUser().setId(userId);
+        return trainer;
+    }
+
     public static TrainingEntity training(
             TraineeEntity trainee,
             TrainerEntity trainer,
@@ -61,6 +84,10 @@ public final class TestEntities {
         training.setTrainingDate(date);
         training.setTrainingDurationMinutes(DURATION_MINUTES);
         return training;
+    }
+
+    public static TrainingTypeEntity bodyBuilding() {
+        return trainingType(1L, TrainingType.BODY_BUILDING);
     }
 
     public static TrainingTypeEntity crossfit() {

@@ -1,23 +1,28 @@
 package gym.controller;
 
+import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.Problem;
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainer;
 import gym.dto.request.TrainerTrainingsFilter;
 import gym.dto.request.UpdateTrainer;
 import gym.dto.response.Trainer;
 import gym.dto.response.Trainers;
-import gym.dto.response.TrainingTypes;
 import gym.dto.response.Trainings;
 import gym.security.CurrentUserId;
 import gym.service.TrainerService;
 import gym.service.TrainingService;
 import gym.service.exception.ProfileNotFoundException;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -41,11 +46,18 @@ public class TrainerController {
         this.trainingService = trainingService;
     }
 
-    @Operation(summary = "Register a trainer", description = """
-            The username is `FirstName_LastName`, with a numeric suffix if it is taken (`Anna_Lee_1`).
-            A random password is generated, but only its hash is stored and the response does not contain it,
-            so a newly registered user cannot log in yet.""")
-    @ApiResponse(responseCode = "409", description = "Simultaneous registrations with the same name. Try again.")
+    @Operation(summary = "Register a trainer",
+            description = ApiDescriptions.OPERATION_CREATE_TRAINER)
+    @ApiResponse(responseCode = "400",
+            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "409",
+            description = ApiDescriptions.RESPONSE_REGISTRATION_CONFLICT,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
     @SecurityRequirements
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -53,9 +65,30 @@ public class TrainerController {
         return trainerService.createTrainer(request);
     }
 
-    @Operation(summary = "Get a trainer profile", description = """
-            Returns the trainer with the trainees assigned to it. Any trainer token works.""")
-    @ApiResponse(responseCode = "404", description = "The trainer does not exist.")
+
+    @Operation(summary = "Get a trainer profile",
+            description = ApiDescriptions.OPERATION_GET_TRAINER)
+    @ApiResponse(responseCode = "400",
+            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "401",
+            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "403",
+            description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "404",
+            description = ApiDescriptions.RESPONSE_TRAINER_NOT_FOUND,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @PreAuthorize("hasRole('TRAINER')")
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
     public Trainer getProfile(@RequestParam String username) {
@@ -63,10 +96,29 @@ public class TrainerController {
                 .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
     }
 
-    @Operation(summary = "Update a trainer profile", description = """
-            Needs the token of this trainer. `specialization` keeps its old value when omitted.
-            The username does not change.""")
-    @ApiResponse(responseCode = "404", description = "The trainer does not exist.")
+    @Operation(summary = "Update a trainer profile",
+            description = ApiDescriptions.OPERATION_UPDATE_TRAINER)
+    @ApiResponse(responseCode = "400",
+            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "401",
+            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "403",
+            description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "404",
+            description = ApiDescriptions.RESPONSE_TRAINER_NOT_FOUND,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @PreAuthorize("hasRole('TRAINER') and this.isOwner(#id, #userId)")
     @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public Trainer update(
@@ -76,16 +128,29 @@ public class TrainerController {
         return trainerService.updateTrainer(userId, id, request);
     }
 
-    @Operation(summary = "Change a trainer password", description = """
-            Needs the token of this trainer. All its tokens stop working, so log in again afterwards.
-
-            The new password must be ${validation.password-min-length} to ${validation.password-max-length} characters
-            long, contain an uppercase letter, a lowercase letter, a digit and a special character,
-            and differ from the old one.""")
-    @ApiResponse(
-            responseCode = "400",
-            description = "The request is malformed or fails validation, or the current password is incorrect.")
-    @ApiResponse(responseCode = "404", description = "The trainer does not exist.")
+    @Operation(summary = "Change a trainer password",
+            description = ApiDescriptions.OPERATION_CHANGE_TRAINER_PASSWORD)
+    @ApiResponse(responseCode = "400",
+            description = ApiDescriptions.RESPONSE_BAD_REQUEST_OR_PASSWORD,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "401",
+            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "403",
+            description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "404",
+            description = ApiDescriptions.RESPONSE_TRAINER_NOT_FOUND,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @PreAuthorize("hasRole('TRAINER') and this.isOwner(#id, #userId)")
     @PatchMapping("/{id}/password")
     @ResponseStatus(HttpStatus.OK)
     public void changePassword(
@@ -95,31 +160,89 @@ public class TrainerController {
         trainerService.changePassword(userId, id, request);
     }
 
-    @Operation(summary = "Activate or deactivate a trainer", description = """
-            Needs the token of this trainer. Toggles the active flag. An inactive trainer cannot log in or get
-            new trainings, is not listed as available, and its tokens stop working.""")
-    @ApiResponse(responseCode = "404", description = "The trainer does not exist.")
+    @Operation(summary = "Activate or deactivate a trainer",
+            description = ApiDescriptions.OPERATION_SWITCH_TRAINER_ACTIVE)
+    @ApiResponse(responseCode = "400",
+            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "401",
+            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "403",
+            description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "404",
+            description = ApiDescriptions.RESPONSE_TRAINER_NOT_FOUND,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @PreAuthorize("hasRole('TRAINER') and this.isOwner(#id, #userId)")
     @PatchMapping("/{id}/switch-active")
     @ResponseStatus(HttpStatus.OK)
     public void switchActive(@CurrentUserId long userId, @PathVariable long id) {
         trainerService.switchActive(userId, id);
     }
 
-    @Operation(summary = "Find trainers not assigned to a trainee", description = """
-            Returns the active trainers that are not assigned to the trainee. Any trainer token works.""")
-    @ApiResponse(responseCode = "404", description = "The trainee does not exist.")
+    @Operation(summary = "Find trainers not assigned to a trainee",
+            description = ApiDescriptions.OPERATION_GET_NOT_ASSIGNED_TRAINERS)
+    @ApiResponse(responseCode = "400",
+            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "401",
+            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "403",
+            description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "404",
+            description = ApiDescriptions.RESPONSE_TRAINEE_NOT_FOUND,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @PreAuthorize("hasRole('TRAINER')")
     @GetMapping("/not-assigned")
     @ResponseStatus(HttpStatus.OK)
     public Trainers getNotAssignedToTrainee(@RequestParam String traineeUsername) {
         return trainerService.getTrainersNotAssignedToTrainee(traineeUsername);
     }
 
-    @Operation(summary = "Find trainer trainings", description = """
-            Any trainer token works. Only `trainerUsername` is required; other fields narrow the result.""")
+    @Operation(summary = "Find trainer trainings",
+            description = ApiDescriptions.OPERATION_GET_TRAINER_TRAININGS)
+    @ApiResponse(responseCode = "400",
+            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "401",
+            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "403",
+            description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @PreAuthorize("hasRole('TRAINER')")
     @PostMapping("/trainings")
     @ResponseStatus(HttpStatus.OK)
     public Trainings getTrainings(@Valid @RequestBody TrainerTrainingsFilter filter) {
         return trainingService.getTrainerTrainings(filter);
     }
 
+    public boolean isOwner(long id, long userId) {
+        return trainerService.getUserId(id) == userId;
+    }
 }

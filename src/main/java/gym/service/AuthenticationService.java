@@ -10,12 +10,14 @@ import gym.security.GymUserDetails;
 import gym.security.TokenClaims;
 import gym.service.exception.InvalidCredentialsException;
 import gym.service.exception.ProfileNotFoundException;
+import gym.service.exception.TooManyLoginAttemptsException;
 import gym.service.mapper.GymMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.security.authentication.AccountStatusException;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -31,7 +33,8 @@ import java.time.Instant;
 @Service
 public class AuthenticationService {
     private static final String REJECTED_MESSAGE =
-            "Username or password is wrong, or the account is locked or inactive.";
+            "Username or password is wrong, or the account is inactive.";
+    private static final String LOCKED_MESSAGE = "Too many failed login attempts. Please try again later.";
 
     private final AuthenticationManager authenticationManager;
     private final UserRepository userRepository;
@@ -68,24 +71,25 @@ public class AuthenticationService {
 
     @Transactional
     public void logout(Long userId) {
-        UserEntity user = userRepository.lockById(userId)
+        UserEntity user = userRepository.findLockedById(userId)
                 .orElseThrow(() -> new ProfileNotFoundException("User not found."));
-        var updatedUser = gymMapper.toUserWithTokenVersion(user, user.getTokenVersion() + 1);
+        int tokenVersion = user.getAuthenticationState().getTokenVersion() + 1;
+        var updatedUser = gymMapper.toUserWithTokenVersion(user, tokenVersion);
         userRepository.save(updatedUser);
         log.info("logout completed, userId={}.", userId);
     }
 
     @Transactional
     void recordFailure(String username) {
-        userRepository.lockByUsername(username)
+        userRepository.findLockedByUsername(username)
                 .filter(user -> gymMapper.toUserDetails(user).isAccountNonLocked())
                 .ifPresent(this::saveFailure);
     }
 
     @Transactional
     void resetFailedAttempts(Long userId) {
-        userRepository.lockById(userId)
-                .filter(user -> user.getLastFailedAt() != null)
+        userRepository.findLockedById(userId)
+                .filter(user -> user.getAuthenticationState().getLastFailedAt() != null)
                 .map(gymMapper::toUserWithoutFailedAttempts)
                 .ifPresent(userRepository::save);
     }
@@ -99,6 +103,9 @@ public class AuthenticationService {
             self.recordFailure(credentials.username());
             gymMetrics.countAuthenticationFailure();
             throw new InvalidCredentialsException(REJECTED_MESSAGE);
+        } catch (LockedException exception) {
+            gymMetrics.countAuthenticationFailure();
+            throw new TooManyLoginAttemptsException(LOCKED_MESSAGE);
         } catch (AccountStatusException exception) {
             gymMetrics.countAuthenticationFailure();
             throw new InvalidCredentialsException(REJECTED_MESSAGE);
@@ -121,13 +128,14 @@ public class AuthenticationService {
 
     private void saveFailure(UserEntity user) {
         var now = Instant.now();
-        var lastFailedAt = user.getLastFailedAt();
+        var state = user.getAuthenticationState();
+        var lastFailedAt = state.getLastFailedAt();
         boolean isWithinWindow = lastFailedAt != null && lastFailedAt.plus(properties.attemptWindow()).isAfter(now);
-        int attempts = isWithinWindow ? user.getFailedAttempts() + 1 : 1;
+        int attempts = isWithinWindow ? state.getFailedAttempts() + 1 : 1;
         boolean isLocked = attempts >= properties.maxFailedAttempts();
 
         var updatedUser = isLocked
-                ? gymMapper.toLockedUser(user, now, now.plus(properties.lockDuration()), user.getTokenVersion() + 1)
+                ? gymMapper.toLockedUser(user, now, now.plus(properties.lockDuration()), state.getTokenVersion() + 1)
                 : gymMapper.toUserWithFailedAttempts(user, attempts, now);
         userRepository.save(updatedUser);
         log.info("recordFailure completed, userId={}, isLocked={}.", user.getId(), isLocked);

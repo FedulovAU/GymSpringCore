@@ -12,10 +12,10 @@ import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingTypeRepository;
+import gym.repository.UserIdView;
 import gym.repository.UserRepository;
 import gym.service.exception.CannotRegisterTrainerException;
 import gym.service.exception.IncorrectCurrentPasswordException;
-import gym.service.exception.ProfileAccessDeniedException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
@@ -23,7 +23,6 @@ import gym.service.mapper.GymMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.resilience.annotation.Retryable;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -82,33 +81,39 @@ public class TrainerService {
         return gymMapper.toTrainer(trainerEntity);
     }
 
-    @PreAuthorize("hasRole('TRAINER')")
     @Transactional(readOnly = true)
     public Optional<Trainer> findByUsername(String username) {
         return trainerRepository.findByUsername(username).map(gymMapper::toTrainer);
     }
 
-    @PreAuthorize("hasRole('TRAINER')")
+    @Transactional(readOnly = true)
+    public Long getUserId(Long id) {
+        return trainerRepository.findUserIdByTrainerId(id)
+                .map(UserIdView::getUserId)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
+    }
+
     @Transactional
     public void changePassword(Long userId, Long id, ChangePassword request) {
-        userRepository.lockById(userId);
-        TrainerEntity trainer = getOwnedTrainer(userId, id);
+        userRepository.findLockedById(userId);
+        TrainerEntity trainer = trainerRepository.findById(id)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
         if (!passwordGenerator.matches(request.currentPassword(), trainer.getUser().getPassword())) {
             throw new IncorrectCurrentPasswordException("Current password is incorrect.");
         }
 
         var passwordHash = passwordGenerator.encode(request.newPassword());
-        int tokenVersion = trainer.getUser().getTokenVersion() + 1;
+        int tokenVersion = trainer.getUser().getAuthenticationState().getTokenVersion() + 1;
         var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), passwordHash, tokenVersion);
         userRepository.save(updatedUser);
         log.info("changePassword completed, trainerId={}.", trainer.getId());
     }
 
-    @PreAuthorize("hasRole('TRAINER')")
     @Transactional
     public Trainer updateTrainer(Long userId, Long id, UpdateTrainer request) {
-        userRepository.lockById(userId);
-        TrainerEntity trainer = getOwnedTrainer(userId, id);
+        userRepository.findLockedById(userId);
+        TrainerEntity trainer = trainerRepository.findById(id)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
         Optional<TrainingTypeEntity> specialization = request.specialization() == null
                 ? Optional.empty()
                 : trainingTypeRepository.findByTrainingType(request.specialization());
@@ -120,20 +125,19 @@ public class TrainerService {
         return gymMapper.toTrainer(updatedTrainer);
     }
 
-    @PreAuthorize("hasRole('TRAINER')")
     @Transactional
     public boolean switchActive(Long userId, Long id) {
-        userRepository.lockById(userId);
-        TrainerEntity trainer = getOwnedTrainer(userId, id);
+        userRepository.findLockedById(userId);
+        TrainerEntity trainer = trainerRepository.findById(id)
+                .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
         boolean isActive = !trainer.getUser().isActive();
-        int tokenVersion = trainer.getUser().getTokenVersion() + 1;
+        int tokenVersion = trainer.getUser().getAuthenticationState().getTokenVersion() + 1;
         var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), isActive, tokenVersion);
         userRepository.save(updatedUser);
         log.info("switchActive completed, trainerId={}, isActive={}.", trainer.getId(), isActive);
         return isActive;
     }
 
-    @PreAuthorize("hasRole('TRAINER')")
     @Transactional(readOnly = true)
     public Trainers getTrainersNotAssignedToTrainee(String traineeUsername) {
         if (traineeRepository.findByUsername(traineeUsername).isEmpty()) {
@@ -142,14 +146,5 @@ public class TrainerService {
 
         var trainers = traineeRepository.findTrainersNotAssigned(traineeUsername);
         return gymMapper.toTrainers(trainers);
-    }
-
-    private TrainerEntity getOwnedTrainer(Long userId, Long id) {
-        TrainerEntity trainer = trainerRepository.findById(id)
-                .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
-        if (!trainer.getUser().getId().equals(userId)) {
-            throw new ProfileAccessDeniedException("Profile does not belong to the caller.");
-        }
-        return trainer;
     }
 }

@@ -4,10 +4,13 @@ import gym.data.UserEntity;
 import gym.enums.Role;
 import gym.integration.RepositoryIT;
 import gym.integration.TestEntities;
-import jakarta.persistence.LockModeType;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.test.context.transaction.TestTransaction;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,10 +28,15 @@ class UserRepositoryIT {
 
     private final UserRepository userRepository;
     private final TestEntityManager entityManager;
+    private final PlatformTransactionManager transactionManager;
 
-    UserRepositoryIT(UserRepository userRepository, TestEntityManager entityManager) {
+    UserRepositoryIT(
+            UserRepository userRepository,
+            TestEntityManager entityManager,
+            PlatformTransactionManager transactionManager) {
         this.userRepository = userRepository;
         this.entityManager = entityManager;
+        this.transactionManager = transactionManager;
     }
 
     @Test
@@ -77,91 +85,62 @@ class UserRepositoryIT {
     }
 
     @Test
-    void existsActiveByIdAndTokenVersion_activeUserWithSameVersion_returnsTrue() {
+    void existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue_activeUserWithSameVersion_returnsTrue() {
         var id = persist(user());
 
-        assertTrue(userRepository.existsActiveByIdAndTokenVersion(id, 0));
+        assertTrue(userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(id, 0));
     }
 
     @Test
-    void existsActiveByIdAndTokenVersion_otherVersion_returnsFalse() {
+    void existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue_otherVersion_returnsFalse() {
         var id = persist(user());
 
-        assertFalse(userRepository.existsActiveByIdAndTokenVersion(id, 1));
+        assertFalse(userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(id, 1));
     }
 
     @Test
-    void existsActiveByIdAndTokenVersion_inactiveUser_returnsFalse() {
+    void existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue_inactiveUser_returnsFalse() {
         var user = user();
         user.setActive(false);
         var id = persist(user);
 
-        assertFalse(userRepository.existsActiveByIdAndTokenVersion(id, 0));
+        assertFalse(userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(id, 0));
     }
 
     @Test
-    void lockById_existingUser_returnsLockedUser() {
+    void findLockedById_existingUser_returnsLockedUser() {
         var id = persist(user());
+        var otherUserId = persist(TestEntities.user("Kate", "Green", Role.TRAINEE));
+        commitAndStartNewTransaction();
 
-        var locked = userRepository.lockById(id).orElseThrow();
+        var locked = userRepository.findLockedById(id).orElseThrow();
 
         assertEquals(id, locked.getId());
-        assertEquals(LockModeType.PESSIMISTIC_WRITE, lockMode(locked));
+        assertTrue(isLockedForOthers(locked.getId()));
+        assertFalse(isLockedForOthers(otherUserId));
     }
 
     @Test
-    void lockById_unknownId_returnsEmpty() {
-        assertTrue(userRepository.lockById(UNKNOWN_ID).isEmpty());
+    void findLockedById_unknownId_returnsEmpty() {
+        assertTrue(userRepository.findLockedById(UNKNOWN_ID).isEmpty());
     }
 
     @Test
-    void lockByUsername_existingUser_returnsLockedUser() {
+    void findLockedByUsername_existingUser_returnsLockedUser() {
         var id = persist(user());
+        var otherUserId = persist(TestEntities.user("Kate", "Green", Role.TRAINEE));
+        commitAndStartNewTransaction();
 
-        var locked = userRepository.lockByUsername(USERNAME).orElseThrow();
+        var locked = userRepository.findLockedByUsername(USERNAME).orElseThrow();
 
         assertEquals(id, locked.getId());
-        assertEquals(LockModeType.PESSIMISTIC_WRITE, lockMode(locked));
+        assertTrue(isLockedForOthers(locked.getId()));
+        assertFalse(isLockedForOthers(otherUserId));
     }
 
     @Test
-    void lockByUsername_unknownUsername_returnsEmpty() {
-        assertTrue(userRepository.lockByUsername(UNKNOWN_USERNAME).isEmpty());
-    }
-
-    @Test
-    void lockByTraineeId_existingTrainee_returnsLockedUserOfTrainee() {
-        persist(TestEntities.user("Kate", "Green", Role.TRAINEE));
-        var trainee = entityManager.persistAndFlush(TestEntities.trainee(FIRST_NAME, LAST_NAME));
-        entityManager.clear();
-
-        var locked = userRepository.lockByTraineeId(trainee.getId()).orElseThrow();
-
-        assertEquals(trainee.getUser().getId(), locked.getId());
-        assertEquals(LockModeType.PESSIMISTIC_WRITE, lockMode(locked));
-    }
-
-    @Test
-    void lockByTraineeId_unknownId_returnsEmpty() {
-        assertTrue(userRepository.lockByTraineeId(UNKNOWN_ID).isEmpty());
-    }
-
-    @Test
-    void lockByTrainerId_existingTrainer_returnsLockedUserOfTrainer() {
-        persist(TestEntities.user("Kate", "Green", Role.TRAINEE));
-        var crossfit = TestEntities.crossfit();
-        var trainer = entityManager.persistAndFlush(TestEntities.trainer(FIRST_NAME, LAST_NAME, crossfit));
-        entityManager.clear();
-
-        var locked = userRepository.lockByTrainerId(trainer.getId()).orElseThrow();
-
-        assertEquals(trainer.getUser().getId(), locked.getId());
-        assertEquals(LockModeType.PESSIMISTIC_WRITE, lockMode(locked));
-    }
-
-    @Test
-    void lockByTrainerId_unknownId_returnsEmpty() {
-        assertTrue(userRepository.lockByTrainerId(UNKNOWN_ID).isEmpty());
+    void findLockedByUsername_unknownUsername_returnsEmpty() {
+        assertTrue(userRepository.findLockedByUsername(UNKNOWN_USERNAME).isEmpty());
     }
 
     private Long persist(UserEntity user) {
@@ -170,8 +149,20 @@ class UserRepositoryIT {
         return id;
     }
 
-    private LockModeType lockMode(UserEntity user) {
-        return entityManager.getEntityManager().getLockMode(user);
+    private static void commitAndStartNewTransaction() {
+        TestTransaction.flagForCommit();
+        TestTransaction.end();
+        TestTransaction.start();
+    }
+
+    private boolean isLockedForOthers(Long id) {
+        var transaction = new TransactionTemplate(transactionManager);
+        transaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+        return transaction.execute(status -> entityManager.getEntityManager()
+                .createNativeQuery("select id from users where id = :id for update skip locked")
+                .setParameter("id", id)
+                .getResultList()
+                .isEmpty());
     }
 
     private static UserEntity user() {

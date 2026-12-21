@@ -1,6 +1,7 @@
 package gym.service;
 
 import gym.configuration.SecurityConfigurationProperties;
+import gym.data.AuthenticationStateEntity;
 import gym.data.UserEntity;
 import gym.dto.request.Credentials;
 import gym.dto.response.AccessToken;
@@ -11,6 +12,7 @@ import gym.security.GymUserDetails;
 import gym.security.TokenClaims;
 import gym.service.exception.InvalidCredentialsException;
 import gym.service.exception.ProfileNotFoundException;
+import gym.service.exception.TooManyLoginAttemptsException;
 import gym.service.mapper.GymMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.LockedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -29,6 +32,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -52,11 +56,20 @@ class AuthenticationServiceTest {
     private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(15);
     private static final Duration ATTEMPT_WINDOW = Duration.ofMinutes(15);
     private static final Duration LOCK_DURATION = Duration.ofMinutes(5);
+    private static final List<String> PUBLIC_POST_PATHS = List.of("/auth/login");
+    private static final List<String> PUBLIC_PATHS = List.of("/actuator/**");
     private static final Credentials CREDENTIALS = new Credentials(USERNAME, PASSWORD);
     private static final UsernamePasswordAuthenticationToken AUTHENTICATION =
             UsernamePasswordAuthenticationToken.unauthenticated(USERNAME, PASSWORD);
     private static final SecurityConfigurationProperties PROPERTIES = new SecurityConfigurationProperties(
-            "secret", TOKEN_LIFETIME, 3, ATTEMPT_WINDOW, LOCK_DURATION);
+            "secret",
+            TOKEN_LIFETIME,
+            3,
+            ATTEMPT_WINDOW,
+            LOCK_DURATION,
+            PUBLIC_POST_PATHS,
+            PUBLIC_PATHS,
+            "HmacSHA256");
 
     @Mock
     private AuthenticationManager authenticationManager;
@@ -100,8 +113,12 @@ class AuthenticationServiceTest {
         user.setPassword(PASSWORD_HASH);
         user.setRole(Role.TRAINEE);
         user.setActive(true);
-        user.setFailedAttempts(failedAttempts);
-        user.setLastFailedAt(lastFailedAt);
+        var state = new AuthenticationStateEntity();
+        state.setUser(user);
+        state.setTokenVersion(TOKEN_VERSION);
+        state.setFailedAttempts(failedAttempts);
+        state.setLastFailedAt(lastFailedAt);
+        user.setAuthenticationState(state);
         return user;
     }
 
@@ -112,7 +129,7 @@ class AuthenticationServiceTest {
     @Test
     void login_validCredentials_clearsFailedAttemptsAndReturnsToken() {
         when(authenticationManager.authenticate(AUTHENTICATION)).thenReturn(authenticated());
-        when(userRepository.lockById(USER_ID)).thenReturn(Optional.of(user(2, Instant.now())));
+        when(userRepository.findLockedById(USER_ID)).thenReturn(Optional.of(user(2, Instant.now())));
         when(jwtEncoder.encode(any())).thenReturn(jwt());
 
         AccessToken result = service.login(CREDENTIALS);
@@ -127,25 +144,26 @@ class AuthenticationServiceTest {
         assertEquals(TOKEN_LIFETIME, Duration.between(claims.getIssuedAt(), claims.getExpiresAt()));
         verify(userRepository).save(userCaptor.capture());
         var savedUser = userCaptor.getValue();
+        var savedState = savedUser.getAuthenticationState();
         assertEquals(USER_ID, savedUser.getId());
-        assertEquals(0, savedUser.getFailedAttempts());
-        assertNull(savedUser.getLastFailedAt());
+        assertEquals(0, savedState.getFailedAttempts());
+        assertNull(savedState.getLastFailedAt());
         verify(authenticationManager).authenticate(AUTHENTICATION);
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verifyNoInteractions(gymMetrics);
     }
 
     @Test
     void login_validCredentialsWithoutFailedAttempts_savesNothingAndReturnsToken() {
         when(authenticationManager.authenticate(AUTHENTICATION)).thenReturn(authenticated());
-        when(userRepository.lockById(USER_ID)).thenReturn(Optional.of(user(0, null)));
+        when(userRepository.findLockedById(USER_ID)).thenReturn(Optional.of(user(0, null)));
         when(jwtEncoder.encode(any())).thenReturn(jwt());
 
         AccessToken result = service.login(CREDENTIALS);
 
         assertEquals(TOKEN, result.accessToken());
         verify(authenticationManager).authenticate(AUTHENTICATION);
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(userRepository, never()).save(any());
         verify(jwtEncoder).encode(any());
         verifyNoInteractions(gymMetrics);
@@ -155,17 +173,18 @@ class AuthenticationServiceTest {
     void login_wrongPasswordWithinWindow_incrementsAttemptsAndThrows() {
         var user = user(1, Instant.now().minusSeconds(60));
         when(authenticationManager.authenticate(AUTHENTICATION)).thenThrow(new BadCredentialsException("Wrong."));
-        when(userRepository.lockByUsername(USERNAME)).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByUsername(USERNAME)).thenReturn(Optional.of(user));
 
         assertThrows(InvalidCredentialsException.class, () -> service.login(CREDENTIALS));
 
         verify(userRepository).save(userCaptor.capture());
         var savedUser = userCaptor.getValue();
+        var savedState = savedUser.getAuthenticationState();
         assertEquals(USER_ID, savedUser.getId());
-        assertEquals(2, savedUser.getFailedAttempts());
-        assertNull(savedUser.getLockedUntil());
+        assertEquals(2, savedState.getFailedAttempts());
+        assertNull(savedState.getLockedUntil());
         verify(authenticationManager).authenticate(AUTHENTICATION);
-        verify(userRepository).lockByUsername(USERNAME);
+        verify(userRepository).findLockedByUsername(USERNAME);
         verify(gymMetrics).countAuthenticationFailure();
         verifyNoInteractions(jwtEncoder);
     }
@@ -174,17 +193,18 @@ class AuthenticationServiceTest {
     void login_wrongPasswordAfterWindow_startsCountingFromOneAndThrows() {
         var user = user(2, Instant.now().minus(ATTEMPT_WINDOW).minusSeconds(1));
         when(authenticationManager.authenticate(AUTHENTICATION)).thenThrow(new BadCredentialsException("Wrong."));
-        when(userRepository.lockByUsername(USERNAME)).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByUsername(USERNAME)).thenReturn(Optional.of(user));
 
         assertThrows(InvalidCredentialsException.class, () -> service.login(CREDENTIALS));
 
         verify(userRepository).save(userCaptor.capture());
         var savedUser = userCaptor.getValue();
+        var savedState = savedUser.getAuthenticationState();
         assertEquals(USER_ID, savedUser.getId());
-        assertEquals(1, savedUser.getFailedAttempts());
-        assertNull(savedUser.getLockedUntil());
+        assertEquals(1, savedState.getFailedAttempts());
+        assertNull(savedState.getLockedUntil());
         verify(authenticationManager).authenticate(AUTHENTICATION);
-        verify(userRepository).lockByUsername(USERNAME);
+        verify(userRepository).findLockedByUsername(USERNAME);
         verify(gymMetrics).countAuthenticationFailure();
         verifyNoInteractions(jwtEncoder);
     }
@@ -192,20 +212,20 @@ class AuthenticationServiceTest {
     @Test
     void login_thirdWrongPassword_locksUserRevokesTokensAndThrows() {
         var user = user(2, Instant.now().minusSeconds(60));
-        user.setTokenVersion(TOKEN_VERSION);
         when(authenticationManager.authenticate(AUTHENTICATION)).thenThrow(new BadCredentialsException("Wrong."));
-        when(userRepository.lockByUsername(USERNAME)).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByUsername(USERNAME)).thenReturn(Optional.of(user));
 
         assertThrows(InvalidCredentialsException.class, () -> service.login(CREDENTIALS));
 
         verify(userRepository).save(userCaptor.capture());
         var savedUser = userCaptor.getValue();
+        var savedState = savedUser.getAuthenticationState();
         assertEquals(USER_ID, savedUser.getId());
-        assertEquals(0, savedUser.getFailedAttempts());
-        assertEquals(savedUser.getLastFailedAt().plus(LOCK_DURATION), savedUser.getLockedUntil());
-        assertEquals(TOKEN_VERSION + 1, savedUser.getTokenVersion());
+        assertEquals(0, savedState.getFailedAttempts());
+        assertEquals(savedState.getLastFailedAt().plus(LOCK_DURATION), savedState.getLockedUntil());
+        assertEquals(TOKEN_VERSION + 1, savedState.getTokenVersion());
         verify(authenticationManager).authenticate(AUTHENTICATION);
-        verify(userRepository).lockByUsername(USERNAME);
+        verify(userRepository).findLockedByUsername(USERNAME);
         verify(gymMetrics).countAuthenticationFailure();
         verifyNoInteractions(jwtEncoder);
     }
@@ -213,14 +233,14 @@ class AuthenticationServiceTest {
     @Test
     void login_wrongPasswordWhileLockedByParallelRequest_savesNothingAndThrows() {
         var user = user(0, Instant.now());
-        user.setLockedUntil(Instant.now().plus(LOCK_DURATION));
+        user.getAuthenticationState().setLockedUntil(Instant.now().plus(LOCK_DURATION));
         when(authenticationManager.authenticate(AUTHENTICATION)).thenThrow(new BadCredentialsException("Wrong."));
-        when(userRepository.lockByUsername(USERNAME)).thenReturn(Optional.of(user));
+        when(userRepository.findLockedByUsername(USERNAME)).thenReturn(Optional.of(user));
 
         assertThrows(InvalidCredentialsException.class, () -> service.login(CREDENTIALS));
 
         verify(authenticationManager).authenticate(AUTHENTICATION);
-        verify(userRepository).lockByUsername(USERNAME);
+        verify(userRepository).findLockedByUsername(USERNAME);
         verify(userRepository, never()).save(any());
         verify(gymMetrics).countAuthenticationFailure();
         verifyNoInteractions(jwtEncoder);
@@ -229,6 +249,17 @@ class AuthenticationServiceTest {
     @Test
     void login_lockedUser_throwsWithoutTouchingRepository() {
         when(authenticationManager.authenticate(AUTHENTICATION)).thenThrow(new LockedException("Locked."));
+
+        assertThrows(TooManyLoginAttemptsException.class, () -> service.login(CREDENTIALS));
+
+        verify(authenticationManager).authenticate(AUTHENTICATION);
+        verify(gymMetrics).countAuthenticationFailure();
+        verifyNoInteractions(userRepository, jwtEncoder);
+    }
+
+    @Test
+    void login_inactiveUser_throwsWithoutTouchingRepository() {
+        when(authenticationManager.authenticate(AUTHENTICATION)).thenThrow(new DisabledException("Disabled."));
 
         assertThrows(InvalidCredentialsException.class, () -> service.login(CREDENTIALS));
 
@@ -240,25 +271,25 @@ class AuthenticationServiceTest {
     @Test
     void logout_existingUser_increasesTokenVersion() {
         var user = user(0, null);
-        user.setTokenVersion(TOKEN_VERSION);
-        when(userRepository.lockById(USER_ID)).thenReturn(Optional.of(user));
+        when(userRepository.findLockedById(USER_ID)).thenReturn(Optional.of(user));
 
         service.logout(USER_ID);
 
         verify(userRepository).save(userCaptor.capture());
         var savedUser = userCaptor.getValue();
+        var savedState = savedUser.getAuthenticationState();
         assertEquals(USER_ID, savedUser.getId());
-        assertEquals(TOKEN_VERSION + 1, savedUser.getTokenVersion());
-        verify(userRepository).lockById(USER_ID);
+        assertEquals(TOKEN_VERSION + 1, savedState.getTokenVersion());
+        verify(userRepository).findLockedById(USER_ID);
     }
 
     @Test
     void logout_missingUser_throwsAndSavesNothing() {
-        when(userRepository.lockById(USER_ID)).thenReturn(Optional.empty());
+        when(userRepository.findLockedById(USER_ID)).thenReturn(Optional.empty());
 
         assertThrows(ProfileNotFoundException.class, () -> service.logout(USER_ID));
 
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(userRepository, never()).save(any());
     }
 }

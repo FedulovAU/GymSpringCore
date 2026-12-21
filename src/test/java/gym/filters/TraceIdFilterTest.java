@@ -1,5 +1,6 @@
 package gym.filters;
 
+import gym.configuration.filters.TraceIdFilter;
 import jakarta.servlet.ServletException;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;

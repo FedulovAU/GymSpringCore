@@ -1,5 +1,6 @@
 package gym.service;
 
+import gym.data.AuthenticationStateEntity;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingTypeEntity;
@@ -15,10 +16,10 @@ import gym.enums.Role;
 import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
+import gym.repository.UserIdView;
 import gym.repository.UserRepository;
 import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.IncorrectCurrentPasswordException;
-import gym.service.exception.ProfileAccessDeniedException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
@@ -100,6 +101,9 @@ class TraineeServiceTest {
         user.setUsername(USERNAME);
         user.setBaseUsername(USERNAME);
         user.setUsernameSuffix(0);
+        var state = new AuthenticationStateEntity();
+        state.setUser(user);
+        user.setAuthenticationState(state);
         return user;
     }
 
@@ -201,6 +205,43 @@ class TraineeServiceTest {
     }
 
     @Test
+    void getUserId_existingTrainee_returnsIdOfItsUser() {
+        UserIdView view = () -> USER_ID;
+        when(traineeRepository.findUserIdByTraineeId(ID)).thenReturn(Optional.of(view));
+
+        assertEquals(USER_ID, service.getUserId(ID));
+
+        verify(traineeRepository).findUserIdByTraineeId(ID);
+    }
+
+    @Test
+    void getUserId_missingTrainee_throwsProfileNotFound() {
+        when(traineeRepository.findUserIdByTraineeId(ID)).thenReturn(Optional.empty());
+
+        assertThrows(ProfileNotFoundException.class, () -> service.getUserId(ID));
+
+        verify(traineeRepository).findUserIdByTraineeId(ID);
+    }
+
+    @Test
+    void getUserIdByUsername_existingTrainee_returnsIdOfItsUser() {
+        when(traineeRepository.findByUsername(USERNAME)).thenReturn(Optional.of(trainee()));
+
+        assertEquals(USER_ID, service.getUserIdByUsername(USERNAME));
+
+        verify(traineeRepository).findByUsername(USERNAME);
+    }
+
+    @Test
+    void getUserIdByUsername_missingTrainee_throwsProfileNotFound() {
+        when(traineeRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
+
+        assertThrows(ProfileNotFoundException.class, () -> service.getUserIdByUsername(USERNAME));
+
+        verify(traineeRepository).findByUsername(USERNAME);
+    }
+
+    @Test
     void changePassword_ownTrainee_updatesPasswordByUserId() {
         when(traineeRepository.findById(ID)).thenReturn(Optional.of(trainee()));
         when(passwordGenerator.matches(PASSWORD, PASSWORD_HASH)).thenReturn(true);
@@ -210,12 +251,12 @@ class TraineeServiceTest {
         service.changePassword(USER_ID, ID, request);
 
         var inOrder = inOrder(userRepository, traineeRepository);
-        inOrder.verify(userRepository).lockById(USER_ID);
+        inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(traineeRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
                 && u.getPassword().equals(NEW_PASSWORD_HASH)
-                && u.getTokenVersion() == 1));
+                && u.getAuthenticationState().getTokenVersion() == 1));
         verify(passwordGenerator).matches(PASSWORD, PASSWORD_HASH);
         verify(passwordGenerator).encode(NEW_PASSWORD);
     }
@@ -228,22 +269,10 @@ class TraineeServiceTest {
         var request = new ChangePassword(PASSWORD, NEW_PASSWORD);
         assertThrows(IncorrectCurrentPasswordException.class, () -> service.changePassword(USER_ID, ID, request));
 
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(traineeRepository).findById(ID);
         verify(passwordGenerator).matches(PASSWORD, PASSWORD_HASH);
         verify(passwordGenerator, never()).encode(any());
-        verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    void changePassword_idOfOtherTrainee_throwsAndUpdatesNothing() {
-        when(traineeRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainee()));
-
-        var request = new ChangePassword(PASSWORD, NEW_PASSWORD);
-        assertThrows(ProfileAccessDeniedException.class, () -> service.changePassword(USER_ID, OTHER_ID, request));
-
-        verify(userRepository).lockById(USER_ID);
-        verify(traineeRepository).findById(OTHER_ID);
         verify(userRepository, never()).save(any());
     }
 
@@ -254,7 +283,7 @@ class TraineeServiceTest {
         var request = new ChangePassword(PASSWORD, NEW_PASSWORD);
         assertThrows(ProfileNotFoundException.class, () -> service.changePassword(USER_ID, ID, request));
 
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(traineeRepository).findById(ID);
         verify(userRepository, never()).save(any());
     }
@@ -272,7 +301,7 @@ class TraineeServiceTest {
         var expectedTrainee = new Trainee(ID, USERNAME, "John", "Brown", newBirthDate, "1 Main St", List.of());
         assertEquals(expectedTrainee, result);
         var inOrder = inOrder(userRepository, traineeRepository);
-        inOrder.verify(userRepository).lockById(USER_ID);
+        inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(traineeRepository).findById(ID);
         verify(traineeRepository).save(argThat(t -> t != trainee
                 && t.getId().equals(ID)
@@ -305,7 +334,7 @@ class TraineeServiceTest {
         assertEquals(ID, result.id());
         assertEquals(Set.of(expectedKept, expectedAdded), Set.copyOf(result.trainers()));
         var inOrder = inOrder(userRepository, traineeRepository);
-        inOrder.verify(userRepository).lockById(USER_ID);
+        inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(traineeRepository).findById(ID);
         verify(trainerRepository).findAllByIds(trainerIds);
     }
@@ -323,23 +352,9 @@ class TraineeServiceTest {
                 () -> service.updateAssignedTrainers(USER_ID, ID, request));
 
         assertTrue(trainee.getTrainers().isEmpty());
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(traineeRepository).findById(ID);
         verify(trainerRepository).findAllByIds(trainerIds);
-    }
-
-    @Test
-    void updateTrainee_idOfOtherTrainee_throwsAndChangesNothing() {
-        TraineeEntity otherTrainee = otherTrainee();
-        when(traineeRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainee));
-
-        var request = new UpdateTrainee("Jack", "Smith", null, null);
-        assertThrows(ProfileAccessDeniedException.class, () -> service.updateTrainee(USER_ID, OTHER_ID, request));
-
-        assertEquals("John", otherTrainee.getUser().getFirstName());
-        verify(userRepository).lockById(USER_ID);
-        verify(traineeRepository).findById(OTHER_ID);
-        verify(traineeRepository, never()).save(any());
     }
 
     @Test
@@ -348,7 +363,7 @@ class TraineeServiceTest {
 
         var request = new UpdateTrainee("Jack", "Smith", null, null);
         assertThrows(ProfileNotFoundException.class, () -> service.updateTrainee(USER_ID, ID, request));
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(traineeRepository).findById(ID);
     }
 
@@ -362,25 +377,12 @@ class TraineeServiceTest {
         assertFalse(isActive);
         assertTrue(trainee.getUser().isActive());
         var inOrder = inOrder(userRepository, traineeRepository);
-        inOrder.verify(userRepository).lockById(USER_ID);
+        inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(traineeRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
-                && u.getTokenVersion() == 1
+                && u.getAuthenticationState().getTokenVersion() == 1
                 && !u.isActive()));
-    }
-
-    @Test
-    void switchActive_idOfOtherTrainee_throwsAndChangesNothing() {
-        TraineeEntity otherTrainee = otherTrainee();
-        when(traineeRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainee));
-
-        assertThrows(ProfileAccessDeniedException.class, () -> service.switchActive(USER_ID, OTHER_ID));
-
-        assertTrue(otherTrainee.getUser().isActive());
-        verify(userRepository).lockById(USER_ID);
-        verify(traineeRepository).findById(OTHER_ID);
-        verify(userRepository, never()).save(any());
     }
 
     @Test
@@ -391,7 +393,7 @@ class TraineeServiceTest {
         service.deleteProfile(USER_ID, USERNAME);
 
         var inOrder = inOrder(userRepository, traineeRepository);
-        inOrder.verify(userRepository).lockById(USER_ID);
+        inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(traineeRepository).findByUsername(USERNAME);
         verify(traineeRepository).delete(trainee);
     }
@@ -402,19 +404,8 @@ class TraineeServiceTest {
 
         assertThrows(ProfileNotFoundException.class, () -> service.deleteProfile(USER_ID, USERNAME));
 
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(traineeRepository, never()).delete(any());
         verify(traineeRepository).findByUsername(USERNAME);
-    }
-
-    @Test
-    void deleteProfile_usernameOfOtherTrainee_throwsAndDeletesNothing() {
-        when(traineeRepository.findByUsername(OTHER_USERNAME)).thenReturn(Optional.of(otherTrainee()));
-
-        assertThrows(ProfileAccessDeniedException.class, () -> service.deleteProfile(USER_ID, OTHER_USERNAME));
-
-        verify(userRepository).lockById(USER_ID);
-        verify(traineeRepository).findByUsername(OTHER_USERNAME);
-        verify(traineeRepository, never()).delete(any());
     }
 }

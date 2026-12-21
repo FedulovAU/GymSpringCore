@@ -1,10 +1,9 @@
-package gym.controller;
+package gym.configuration;
 
 import gym.service.exception.AuthenticationRequiredException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.AuthenticationEntryPoint;
@@ -16,9 +15,8 @@ import org.springframework.web.servlet.HandlerExceptionResolver;
 public class RestAuthenticationEntryPoint implements AuthenticationEntryPoint {
     private final HandlerExceptionResolver exceptionResolver;
 
-    public RestAuthenticationEntryPoint(
-            @Qualifier("handlerExceptionResolver") HandlerExceptionResolver exceptionResolver) {
-        this.exceptionResolver = exceptionResolver;
+    public RestAuthenticationEntryPoint(HandlerExceptionResolver handlerExceptionResolver) {
+        this.exceptionResolver = handlerExceptionResolver;
     }
 
     @Override

@@ -1,9 +1,11 @@
 package gym.repository;
 
+import gym.data.AuthenticationStateEntity;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
 import gym.data.UserEntity;
+import gym.enums.Role;
 import gym.integration.RepositoryIT;
 import gym.integration.TestEntities;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,7 @@ class TraineeRepositoryIT {
 
     private static final String USERNAME = "John_Smith";
     private static final String UNKNOWN_USERNAME = "Mia_Wong";
+    private static final Long UNKNOWN_ID = 999L;
     private static final LocalDateTime TRAINING_DATE = LocalDateTime.of(2030, 1, 10, 9, 0);
 
     private final TraineeRepository traineeRepository;
@@ -54,6 +57,22 @@ class TraineeRepositoryIT {
     }
 
     @Test
+    void findUserIdByTraineeId_existingTrainee_returnsIdOfItsUser() {
+        entityManager.persist(TestEntities.user("Kate", "Green", Role.TRAINEE));
+        var trainee = entityManager.persist(trainee());
+        flushAndClear();
+
+        var found = traineeRepository.findUserIdByTraineeId(trainee.getId()).orElseThrow();
+
+        assertEquals(trainee.getUser().getId(), found.getUserId());
+    }
+
+    @Test
+    void findUserIdByTraineeId_unknownId_returnsEmpty() {
+        assertTrue(traineeRepository.findUserIdByTraineeId(UNKNOWN_ID).isEmpty());
+    }
+
+    @Test
     void findTrainersNotAssigned_assignedAndInactiveTrainers_returnsOnlyActiveNotAssigned() {
         var assigned = entityManager.persist(trainer("Anna", "Lee"));
         var notAssigned = entityManager.persist(trainer("Mark", "Brown"));
@@ -71,7 +90,7 @@ class TraineeRepositoryIT {
     }
 
     @Test
-    void delete_traineeWithTraining_deletesUserAndTrainingButKeepsTrainer() {
+    void delete_traineeWithTraining_deletesUserStateAndTrainingButKeepsTrainer() {
         var trainer = entityManager.persist(trainer("Anna", "Lee"));
         var trainee = trainee();
         trainee.getTrainers().add(trainer);
@@ -85,6 +104,8 @@ class TraineeRepositoryIT {
 
         assertNull(entityManager.find(TraineeEntity.class, trainee.getId()));
         assertNull(entityManager.find(UserEntity.class, trainee.getUser().getId()));
+        var stateId = trainee.getUser().getAuthenticationState().getId();
+        assertNull(entityManager.find(AuthenticationStateEntity.class, stateId));
         assertNull(entityManager.find(TrainingEntity.class, training.getId()));
         assertNotNull(entityManager.find(TrainerEntity.class, trainer.getId()));
     }

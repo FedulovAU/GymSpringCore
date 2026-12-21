@@ -39,3 +39,6 @@ build/
 .DS_Store
 ### Application logs ###
 logs/
+
+### Claude Code ###
+CLAUDE.md

@@ -1,15 +1,20 @@
 package gym.controller;
 
+import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.Problem;
 import gym.dto.request.Credentials;
 import gym.dto.response.AccessToken;
 import gym.security.CurrentUserId;
 import gym.service.AuthenticationService;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -26,15 +31,23 @@ public class AuthenticationController {
         this.authenticationService = authenticationService;
     }
 
-    @Operation(summary = "Log in", description = """
-            Returns an access token. `expiresIn` is its lifetime in seconds.
-
-            After ${security.max-failed-attempts} wrong passwords, each within ${security.attempt-window} of the
-            previous one, all tokens of the user stop working and the user cannot log in for
-            ${security.lock-duration}.""")
-    @ApiResponse(
-            responseCode = "401",
-            description = "The username or password is wrong, or the user is locked or inactive.")
+    @Operation(summary = "Log in",
+            description = ApiDescriptions.OPERATION_LOG_IN)
+    @ApiResponse(responseCode = "400",
+            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "401",
+            description = ApiDescriptions.RESPONSE_BAD_CREDENTIALS,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
+    @ApiResponse(responseCode = "429",
+            description = ApiDescriptions.RESPONSE_TOO_MANY_LOGIN_ATTEMPTS,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
     @SecurityRequirements
     @PostMapping("/login")
     @ResponseStatus(HttpStatus.OK)
@@ -42,8 +55,13 @@ public class AuthenticationController {
         return authenticationService.login(credentials);
     }
 
-    @Operation(summary = "Log out", description = """
-            Stops all tokens of the user, so it logs the user out on every device. Any valid token works.""")
+    @Operation(summary = "Log out",
+            description = ApiDescriptions.OPERATION_LOG_OUT)
+    @ApiResponse(responseCode = "401",
+            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            content = @Content(
+                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
+                schema = @Schema(implementation = Problem.class)))
     @PostMapping("/logout")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void logout(@CurrentUserId long userId) {

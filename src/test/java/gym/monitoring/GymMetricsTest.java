@@ -7,6 +7,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 class GymMetricsTest {
 
@@ -24,7 +25,7 @@ class GymMetricsTest {
         gymMetrics.countRegistration(Role.TRAINEE);
 
         assertEquals(1, meterRegistry.get("gym.registrations").tag("role", "trainee").counter().count());
-        assertEquals(0, meterRegistry.get("gym.registrations").tag("role", "trainer").counter().count());
+        assertNull(meterRegistry.find("gym.registrations").tag("role", "trainer").counter());
     }
 
     @Test

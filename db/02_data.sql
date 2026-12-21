@@ -16,6 +16,9 @@ INSERT INTO users (first_name, last_name, base_username, username_suffix, userna
     ('Leo',  'Stone',  'Leo_Stone',   0, 'Leo_Stone',
      '{bcrypt}$2a$10$P2GxjV7LWbVRxgl83ZRzru0fSoczmeeW/P7cCEtP6jJSOdKBBnkrO', TRUE, 'TRAINER');
 
+INSERT INTO authentication_state (user_id)
+SELECT id FROM users;
+
 INSERT INTO trainee (date_of_birth, address, user_id)
 SELECT v.date_of_birth, v.address, u.id
 FROM (VALUES

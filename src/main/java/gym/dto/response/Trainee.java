@@ -1,17 +1,30 @@
 package gym.dto.response;
 
+import gym.configuration.openapi.ApiDescriptions;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;
 import java.util.List;
 
 public record Trainee(
-        @Schema(example = "1") long id,
-        @Schema(example = "John_Smith") String username,
-        @Schema(example = "John") String firstName,
-        @Schema(example = "Smith") String lastName,
-        @Schema(example = "1990-05-17") LocalDate dateOfBirth,
-        @Schema(example = "12 Oak St") String address,
-        @Schema(description = "Null when the trainee is part of another response.", example = Examples.TRAINERS)
+        @Schema(description = ApiDescriptions.TRAINEE_ID, example = "1")
+        long id,
+
+        @Schema(description = ApiDescriptions.USERNAME, example = "John_Smith")
+        String username,
+
+        @Schema(description = ApiDescriptions.FIRST_NAME, example = "John")
+        String firstName,
+
+        @Schema(description = ApiDescriptions.LAST_NAME, example = "Smith")
+        String lastName,
+
+        @Schema(description = ApiDescriptions.BIRTH_DATE, example = "1990-05-17")
+        LocalDate dateOfBirth,
+
+        @Schema(description = ApiDescriptions.ADDRESS, example = "12 Oak St")
+        String address,
+
+        @Schema(description = ApiDescriptions.ASSIGNED_TRAINERS, example = ApiDescriptions.TRAINERS_EXAMPLE)
         List<Trainer> trainers) {
 }

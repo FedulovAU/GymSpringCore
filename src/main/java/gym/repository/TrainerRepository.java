@@ -18,6 +18,9 @@ public interface TrainerRepository extends JpaRepository<TrainerEntity, Long> {
             """)
     Optional<TrainerEntity> findByUsername(String username);
 
+    @Query("select trainer.user.id as userId from TrainerEntity trainer where trainer.id = :trainerId")
+    Optional<UserIdView> findUserIdByTrainerId(Long trainerId);
+
     @Query("""
             select t from TrainerEntity t
             join fetch t.user

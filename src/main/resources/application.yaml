@@ -16,6 +16,12 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          authorities-claim-name: role
+          authority-prefix: ROLE_
 
 management:
   endpoints:
@@ -41,10 +47,20 @@ validation:
 
 security:
   jwt-secret: ${JWT_SECRET}
+  secret-algorithm: HmacSHA256
   token-lifetime: 15m
   max-failed-attempts: 3
   attempt-window: 15m
   lock-duration: 5m
+  public-post-paths:
+    - /auth/login
+    - /trainees
+    - /trainers
+  public-paths:
+    - /actuator/**
+    - /v3/api-docs/**
+    - /swagger-ui/**
+    - /swagger-ui.html
 
 cors:
   allowed-origins: ${CORS_ALLOWED_ORIGINS}

@@ -1,5 +1,6 @@
 package gym.security;
 
+import gym.data.AuthenticationStateEntity;
 import gym.data.UserEntity;
 import gym.enums.Role;
 import gym.repository.UserRepository;
@@ -41,6 +42,9 @@ class GymUserDetailsServiceTest {
         user.setPassword(PASSWORD_HASH);
         user.setRole(Role.TRAINEE);
         user.setActive(true);
+        var state = new AuthenticationStateEntity();
+        state.setUser(user);
+        user.setAuthenticationState(state);
         return user;
     }
 

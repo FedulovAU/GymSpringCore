@@ -19,7 +19,6 @@ import gym.service.exception.ProfileNotFoundException;
 import gym.service.mapper.GymMapper;
 import io.micrometer.core.annotation.Timed;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,11 +51,12 @@ public class TrainingService {
     }
 
     @Timed(value = "gym.training.scheduling", description = "Time taken to schedule a training.")
-    @PreAuthorize("hasRole('TRAINER')")
     @Transactional
     public Training addTraining(AddTraining request) {
-        userRepository.lockByTrainerId(request.trainerId());
-        userRepository.lockByTraineeId(request.traineeId());
+        trainerRepository.findUserIdByTrainerId(request.trainerId())
+                .ifPresent(user -> userRepository.findLockedById(user.getUserId()));
+        traineeRepository.findUserIdByTraineeId(request.traineeId())
+                .ifPresent(user -> userRepository.findLockedById(user.getUserId()));
         TraineeEntity trainee = getActiveTrainee(request.traineeId());
         TrainerEntity trainer = getActiveTrainer(request.trainerId());
         if (!trainee.getTrainers().contains(trainer)) {
@@ -74,21 +74,18 @@ public class TrainingService {
         return gymMapper.toTraining(training);
     }
 
-    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional(readOnly = true)
     public Trainings getTraineeTrainings(TraineeTrainingsFilter filter) {
         var trainings = trainingRepository.findTraineeTrainings(filter);
         return gymMapper.toTrainings(trainings);
     }
 
-    @PreAuthorize("hasRole('TRAINER')")
     @Transactional(readOnly = true)
     public Trainings getTrainerTrainings(TrainerTrainingsFilter filter) {
         var trainings = trainingRepository.findTrainerTrainings(filter);
         return gymMapper.toTrainings(trainings);
     }
 
-    @PreAuthorize("hasRole('TRAINEE')")
     @Transactional(readOnly = true)
     public TrainingTypes getTrainingTypes() {
         var trainingTypes = trainingTypeRepository.findAll();

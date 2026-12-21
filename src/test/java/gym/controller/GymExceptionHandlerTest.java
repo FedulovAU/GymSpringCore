@@ -1,7 +1,7 @@
 package gym.controller;
 
 import gym.configuration.ProblemDetailConfigurationProperties;
-import gym.filters.TraceIdFilter;
+import gym.configuration.filters.TraceIdFilter;
 import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.CannotRegisterTrainerException;
 import org.junit.jupiter.api.BeforeEach;

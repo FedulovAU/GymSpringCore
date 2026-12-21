@@ -1,5 +1,6 @@
 package gym.service.mapper;
 
+import gym.data.AuthenticationStateEntity;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
@@ -22,6 +23,7 @@ import gym.enums.TrainingType;
 import gym.service.helper.UsernameGenerator.UsernameGenerationResult;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -38,6 +40,8 @@ class GymMapperTest {
 
     private static final LocalDate BIRTH_DATE = LocalDate.of(1990, 5, 17);
     private static final LocalDateTime START = LocalDateTime.of(2026, 12, 1, 10, 0);
+    private static final Instant FAILED_AT = Instant.parse("2026-12-01T10:00:00Z");
+    private static final Instant LOCKED_UNTIL = Instant.parse("2026-12-01T10:05:00Z");
 
     private final GymMapper mapper = new GymMapper();
 
@@ -51,6 +55,9 @@ class GymMapperTest {
         user.setRole(Role.TRAINEE);
         user.setBaseUsername("John_Smith");
         user.setUsernameSuffix(0);
+        var state = new AuthenticationStateEntity();
+        state.setUser(user);
+        user.setAuthenticationState(state);
         return user;
     }
 
@@ -64,6 +71,9 @@ class GymMapperTest {
         user.setRole(Role.TRAINER);
         user.setBaseUsername("Anna_Lee");
         user.setUsernameSuffix(0);
+        var state = new AuthenticationStateEntity();
+        state.setUser(user);
+        user.setAuthenticationState(state);
         return user;
     }
 
@@ -230,7 +240,7 @@ class GymMapperTest {
 
         assertThat(result).isNotSameAs(user);
         assertThat(result.isActive()).isFalse();
-        assertThat(result.getTokenVersion()).isEqualTo(5);
+        assertThat(result.getAuthenticationState().getTokenVersion()).isEqualTo(5);
         assertThat(result.getId()).isEqualTo(10L);
         assertThat(result.getUsername()).isEqualTo("John_Smith");
         assertThat(result.getPassword()).isEqualTo("secret12345");
@@ -246,10 +256,31 @@ class GymMapperTest {
 
         assertThat(result).isNotSameAs(user);
         assertThat(result.getId()).isEqualTo(10L);
-        assertThat(result.getTokenVersion()).isEqualTo(5);
+        assertThat(result.getAuthenticationState().getTokenVersion()).isEqualTo(5);
         assertThat(result.getPassword()).isEqualTo("secret12345");
         assertThat(result.isActive()).isTrue();
-        assertThat(user.getTokenVersion()).isZero();
+        assertThat(user.getAuthenticationState().getTokenVersion()).isZero();
+    }
+
+    @Test
+    void toLockedUser_copiesStateWithLockAndLeavesOriginalUntouched() {
+        var user = johnUser();
+        var state = user.getAuthenticationState();
+        state.setId(20L);
+        state.setFailedAttempts(2);
+
+        UserEntity result = mapper.toLockedUser(user, FAILED_AT, LOCKED_UNTIL, 5);
+
+        var lockedState = result.getAuthenticationState();
+        assertThat(lockedState).isNotSameAs(state);
+        assertThat(lockedState.getUser()).isSameAs(result);
+        assertThat(lockedState.getId()).isEqualTo(20L);
+        assertThat(lockedState.getTokenVersion()).isEqualTo(5);
+        assertThat(lockedState.getFailedAttempts()).isZero();
+        assertThat(lockedState.getLastFailedAt()).isEqualTo(FAILED_AT);
+        assertThat(lockedState.getLockedUntil()).isEqualTo(LOCKED_UNTIL);
+        assertThat(state.getFailedAttempts()).isEqualTo(2);
+        assertThat(state.getLockedUntil()).isNull();
     }
 
     @Test
@@ -281,7 +312,7 @@ class GymMapperTest {
         assertThat(result.getLastName()).isEqualTo("Smith");
         assertThat(result.getPassword()).isEqualTo("newHash");
         assertThat(result.getRole()).isEqualTo(Role.TRAINEE);
-        assertThat(result.getTokenVersion()).isEqualTo(5);
+        assertThat(result.getAuthenticationState().getTokenVersion()).isEqualTo(5);
         assertThat(result.isActive()).isTrue();
         assertThat(result.getUsername()).isEqualTo("John_Smith");
         assertThat(result.getBaseUsername()).isEqualTo("John_Smith");

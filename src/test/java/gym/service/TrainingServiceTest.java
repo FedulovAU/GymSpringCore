@@ -53,6 +53,8 @@ class TrainingServiceTest {
     private static final Long TRAINEE_ID = 1L;
     private static final Long TRAINER_ID = 2L;
     private static final Long TRAINING_ID = 3L;
+    private static final Long TRAINEE_USER_ID = 4L;
+    private static final Long TRAINER_USER_ID = 5L;
     private static final String TRAINEE = "John_Smith";
     private static final String TRAINER = "Anna_Lee";
     private static final LocalDateTime START = LocalDate.now().plusWeeks(1).atTime(10, 0);
@@ -106,6 +108,7 @@ class TrainingServiceTest {
         var trainee = new TraineeEntity();
         trainee.setId(TRAINEE_ID);
         trainee.setUser(user(TRAINEE, isActive));
+        when(traineeRepository.findUserIdByTraineeId(TRAINEE_ID)).thenReturn(Optional.of(() -> TRAINEE_USER_ID));
         when(traineeRepository.findById(TRAINEE_ID)).thenReturn(Optional.of(trainee));
         return trainee;
     }
@@ -115,6 +118,7 @@ class TrainingServiceTest {
         trainer.setId(TRAINER_ID);
         trainer.setUser(user(TRAINER, isActive));
         trainer.setSpecialization(crossfit());
+        when(trainerRepository.findUserIdByTrainerId(TRAINER_ID)).thenReturn(Optional.of(() -> TRAINER_USER_ID));
         when(trainerRepository.findById(TRAINER_ID)).thenReturn(Optional.of(trainer));
         return trainer;
     }
@@ -157,8 +161,10 @@ class TrainingServiceTest {
                 && t.getTrainingDurationMinutes() == ONE_HOUR));
         var inOrder = inOrder(
                 userRepository, traineeRepository, trainerRepository, trainingRepository);
-        inOrder.verify(userRepository).lockByTrainerId(TRAINER_ID);
-        inOrder.verify(userRepository).lockByTraineeId(TRAINEE_ID);
+        inOrder.verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
+        inOrder.verify(userRepository).findLockedById(TRAINER_USER_ID);
+        inOrder.verify(traineeRepository).findUserIdByTraineeId(TRAINEE_ID);
+        inOrder.verify(userRepository).findLockedById(TRAINEE_USER_ID);
         inOrder.verify(traineeRepository).findById(TRAINEE_ID);
         inOrder.verify(trainerRepository).findById(TRAINER_ID);
         inOrder.verify(trainingRepository).findAllByTrainer(trainer);
@@ -177,8 +183,10 @@ class TrainingServiceTest {
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(request()));
 
         verify(trainingRepository, never()).save(any());
-        verify(userRepository).lockByTrainerId(TRAINER_ID);
-        verify(userRepository).lockByTraineeId(TRAINEE_ID);
+        verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
+        verify(userRepository).findLockedById(TRAINER_USER_ID);
+        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_ID);
+        verify(userRepository).findLockedById(TRAINEE_USER_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
@@ -197,8 +205,10 @@ class TrainingServiceTest {
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(request()));
 
         verify(trainingRepository, never()).save(any());
-        verify(userRepository).lockByTrainerId(TRAINER_ID);
-        verify(userRepository).lockByTraineeId(TRAINEE_ID);
+        verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
+        verify(userRepository).findLockedById(TRAINER_USER_ID);
+        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_ID);
+        verify(userRepository).findLockedById(TRAINEE_USER_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
@@ -229,8 +239,10 @@ class TrainingServiceTest {
                 TRAINING_ID, expectedTrainee, expectedTrainer, "Morning", TrainingType.CROSSFIT, START, ONE_HOUR);
         assertEquals(expectedTraining, result);
         verify(trainingRepository).save(any());
-        verify(userRepository).lockByTrainerId(TRAINER_ID);
-        verify(userRepository).lockByTraineeId(TRAINEE_ID);
+        verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
+        verify(userRepository).findLockedById(TRAINER_USER_ID);
+        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_ID);
+        verify(userRepository).findLockedById(TRAINEE_USER_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainingRepository).findAllByTrainer(trainer);
@@ -245,8 +257,10 @@ class TrainingServiceTest {
 
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(request()));
 
-        verify(userRepository).lockByTrainerId(TRAINER_ID);
-        verify(userRepository).lockByTraineeId(TRAINEE_ID);
+        verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
+        verify(userRepository).findLockedById(TRAINER_USER_ID);
+        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_ID);
+        verify(userRepository).findLockedById(TRAINEE_USER_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainer.getSpecialization(), never()).getTrainingType();
@@ -261,8 +275,10 @@ class TrainingServiceTest {
         assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(request()));
 
         verify(trainingRepository, never()).save(any());
-        verify(userRepository).lockByTrainerId(TRAINER_ID);
-        verify(userRepository).lockByTraineeId(TRAINEE_ID);
+        verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
+        verify(userRepository).findLockedById(TRAINER_USER_ID);
+        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_ID);
+        verify(userRepository).findLockedById(TRAINEE_USER_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
         verify(trainerRepository).findById(TRAINER_ID);
         verify(trainer.getSpecialization(), never()).getTrainingType();
@@ -270,14 +286,17 @@ class TrainingServiceTest {
 
     @Test
     void addTraining_unknownTrainee_throwsProfileNotFound() {
+        when(trainerRepository.findUserIdByTrainerId(TRAINER_ID)).thenReturn(Optional.empty());
+        when(traineeRepository.findUserIdByTraineeId(TRAINEE_ID)).thenReturn(Optional.empty());
         when(traineeRepository.findById(TRAINEE_ID)).thenReturn(Optional.empty());
 
         assertThrows(ProfileNotFoundException.class, () -> service.addTraining(request()));
 
         verify(trainingRepository, never()).save(any());
-        verify(userRepository).lockByTrainerId(TRAINER_ID);
-        verify(userRepository).lockByTraineeId(TRAINEE_ID);
+        verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
+        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
+        verifyNoInteractions(userRepository);
     }
 
     @Test

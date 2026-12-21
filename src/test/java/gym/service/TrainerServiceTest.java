@@ -1,5 +1,6 @@
 package gym.service;
 
+import gym.data.AuthenticationStateEntity;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingTypeEntity;
@@ -16,10 +17,10 @@ import gym.monitoring.GymMetrics;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.TrainingTypeRepository;
+import gym.repository.UserIdView;
 import gym.repository.UserRepository;
 import gym.service.exception.CannotRegisterTrainerException;
 import gym.service.exception.IncorrectCurrentPasswordException;
-import gym.service.exception.ProfileAccessDeniedException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
@@ -53,13 +54,10 @@ import static org.mockito.Mockito.when;
 class TrainerServiceTest {
 
     private static final Long ID = 1L;
-    private static final Long OTHER_ID = 2L;
     private static final Long USER_ID = 10L;
     private static final Long TRAINEE_ID = 5L;
     private static final String USERNAME = "Anna_Lee";
-    private static final String OTHER_USERNAME = "Tom_Reed";
     private static final String TRAINEE_USERNAME = "John_Smith";
-    private static final Long OTHER_USER_ID = 11L;
     private static final String PASSWORD = "secret12345";
     private static final String PASSWORD_HASH = "{bcrypt}old";
     private static final String NEW_PASSWORD = "newPassword1!";
@@ -104,6 +102,9 @@ class TrainerServiceTest {
         user.setUsername(USERNAME);
         user.setBaseUsername(USERNAME);
         user.setUsernameSuffix(0);
+        var state = new AuthenticationStateEntity();
+        state.setUser(user);
+        user.setAuthenticationState(state);
         return user;
     }
 
@@ -114,14 +115,6 @@ class TrainerServiceTest {
         trainer.setId(ID);
         trainer.setUser(user);
         trainer.setSpecialization(mock(TrainingTypeEntity.class));
-        return trainer;
-    }
-
-    private static TrainerEntity otherTrainer() {
-        var trainer = trainer();
-        trainer.setId(OTHER_ID);
-        trainer.getUser().setId(OTHER_USER_ID);
-        trainer.getUser().setUsername(OTHER_USERNAME);
         return trainer;
     }
 
@@ -218,6 +211,25 @@ class TrainerServiceTest {
     }
 
     @Test
+    void getUserId_existingTrainer_returnsIdOfItsUser() {
+        UserIdView view = () -> USER_ID;
+        when(trainerRepository.findUserIdByTrainerId(ID)).thenReturn(Optional.of(view));
+
+        assertEquals(USER_ID, service.getUserId(ID));
+
+        verify(trainerRepository).findUserIdByTrainerId(ID);
+    }
+
+    @Test
+    void getUserId_missingTrainer_throwsProfileNotFound() {
+        when(trainerRepository.findUserIdByTrainerId(ID)).thenReturn(Optional.empty());
+
+        assertThrows(ProfileNotFoundException.class, () -> service.getUserId(ID));
+
+        verify(trainerRepository).findUserIdByTrainerId(ID);
+    }
+
+    @Test
     void changePassword_ownTrainer_updatesPasswordByUserId() {
         when(trainerRepository.findById(ID)).thenReturn(Optional.of(trainer()));
         when(passwordGenerator.matches(PASSWORD, PASSWORD_HASH)).thenReturn(true);
@@ -227,12 +239,12 @@ class TrainerServiceTest {
         service.changePassword(USER_ID, ID, request);
 
         var inOrder = inOrder(userRepository, trainerRepository);
-        inOrder.verify(userRepository).lockById(USER_ID);
+        inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(trainerRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
                 && u.getPassword().equals(NEW_PASSWORD_HASH)
-                && u.getTokenVersion() == 1));
+                && u.getAuthenticationState().getTokenVersion() == 1));
         verify(passwordGenerator).matches(PASSWORD, PASSWORD_HASH);
         verify(passwordGenerator).encode(NEW_PASSWORD);
     }
@@ -245,22 +257,10 @@ class TrainerServiceTest {
         var request = new ChangePassword(PASSWORD, NEW_PASSWORD);
         assertThrows(IncorrectCurrentPasswordException.class, () -> service.changePassword(USER_ID, ID, request));
 
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(trainerRepository).findById(ID);
         verify(passwordGenerator).matches(PASSWORD, PASSWORD_HASH);
         verify(passwordGenerator, never()).encode(any());
-        verify(userRepository, never()).save(any());
-    }
-
-    @Test
-    void changePassword_idOfOtherTrainer_throwsAndUpdatesNothing() {
-        when(trainerRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainer()));
-
-        var request = new ChangePassword(PASSWORD, NEW_PASSWORD);
-        assertThrows(ProfileAccessDeniedException.class, () -> service.changePassword(USER_ID, OTHER_ID, request));
-
-        verify(userRepository).lockById(USER_ID);
-        verify(trainerRepository).findById(OTHER_ID);
         verify(userRepository, never()).save(any());
     }
 
@@ -271,7 +271,7 @@ class TrainerServiceTest {
         var request = new ChangePassword(PASSWORD, NEW_PASSWORD);
         assertThrows(ProfileNotFoundException.class, () -> service.changePassword(USER_ID, ID, request));
 
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(trainerRepository).findById(ID);
         verify(userRepository, never()).save(any());
     }
@@ -292,7 +292,7 @@ class TrainerServiceTest {
         var expectedTrainer = new Trainer(ID, USERNAME, "Hanna", "Lee", TrainingType.CROSSFIT, List.of());
         assertEquals(expectedTrainer, result);
         var inOrder = inOrder(userRepository, trainerRepository);
-        inOrder.verify(userRepository).lockById(USER_ID);
+        inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(trainerRepository).findById(ID);
         verify(trainingTypeRepository).findByTrainingType(TrainingType.CROSSFIT);
         verify(crossfit).getTrainingType();
@@ -317,25 +317,10 @@ class TrainerServiceTest {
         var expectedTrainer = new Trainer(ID, USERNAME, "Anna", "Brown", TrainingType.FITNESS, List.of());
         assertEquals(expectedTrainer, result);
         verifyNoInteractions(trainingTypeRepository);
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(trainerRepository).findById(ID);
         verify(trainerRepository).save(any());
         verify(specialization).getTrainingType();
-    }
-
-    @Test
-    void updateTrainer_idOfOtherTrainer_throwsAndChangesNothing() {
-        TrainerEntity otherTrainer = otherTrainer();
-        when(trainerRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainer));
-
-        var request = new UpdateTrainer("Hanna", "Lee", null);
-        assertThrows(ProfileAccessDeniedException.class, () -> service.updateTrainer(USER_ID, OTHER_ID, request));
-
-        assertEquals("Anna", otherTrainer.getUser().getFirstName());
-        verify(userRepository).lockById(USER_ID);
-        verify(trainerRepository).findById(OTHER_ID);
-        verifyNoInteractions(trainingTypeRepository);
-        verify(trainerRepository, never()).save(any());
     }
 
     @Test
@@ -344,7 +329,7 @@ class TrainerServiceTest {
 
         var request = new UpdateTrainer("Hanna", "Lee", null);
         assertThrows(ProfileNotFoundException.class, () -> service.updateTrainer(USER_ID, ID, request));
-        verify(userRepository).lockById(USER_ID);
+        verify(userRepository).findLockedById(USER_ID);
         verify(trainerRepository).findById(ID);
     }
 
@@ -358,25 +343,12 @@ class TrainerServiceTest {
         assertFalse(isActive);
         assertTrue(trainer.getUser().isActive());
         var inOrder = inOrder(userRepository, trainerRepository);
-        inOrder.verify(userRepository).lockById(USER_ID);
+        inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(trainerRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
-                && u.getTokenVersion() == 1
+                && u.getAuthenticationState().getTokenVersion() == 1
                 && !u.isActive()));
-    }
-
-    @Test
-    void switchActive_idOfOtherTrainer_throwsAndChangesNothing() {
-        TrainerEntity otherTrainer = otherTrainer();
-        when(trainerRepository.findById(OTHER_ID)).thenReturn(Optional.of(otherTrainer));
-
-        assertThrows(ProfileAccessDeniedException.class, () -> service.switchActive(USER_ID, OTHER_ID));
-
-        assertTrue(otherTrainer.getUser().isActive());
-        verify(userRepository).lockById(USER_ID);
-        verify(trainerRepository).findById(OTHER_ID);
-        verify(userRepository, never()).save(any());
     }
 
     @Test

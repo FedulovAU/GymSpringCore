@@ -11,7 +11,7 @@ import java.util.List;
 @Component
 public class DatabaseTablesHealthIndicator extends AbstractHealthIndicator {
     private static final List<String> REQUIRED_TABLES = List.of(
-            "users", "trainee", "trainer", "training", "training_type", "assigned_trainers");
+            "users", "authentication_state", "trainee", "trainer", "training", "training_type", "assigned_trainers");
 
     private final DatabaseHealthRepository databaseHealthRepository;
 

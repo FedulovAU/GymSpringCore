@@ -116,7 +116,7 @@ scripts there in alphabetical order:
 | File | Contents |
 |---|---|
 | `01_schema.sql` | Creates the tables and the training types `FITNESS`, `BODY_BUILDING`, `CROSSFIT`. |
-| `02_data.sql` | Seed users, trainees, trainers and trainings. |
+| `02_data.sql` | Seed users with their authentication state, trainees, trainers and trainings. |
 
 PostgreSQL runs these scripts only when the container starts with an empty database. If a
 script fails, the container doesn't start. Restarting the application keeps the data. To reset
@@ -169,7 +169,11 @@ environment variable, e.g. `SERVER_PORT` sets `server.port`.
 | `security.token-lifetime` | `15m` | How long an access token is valid. |
 | `security.max-failed-attempts` | `3` | Wrong passwords in a row that lock the user and stop all the user's tokens. |
 | `security.attempt-window` | `15m` | A failure later than this after the previous one starts the count again. |
-| `security.lock-duration` | `5m` | How long a locked user cannot log in. |
+| `security.lock-duration` | `5m` | How long a locked user cannot log in. Every login returns `429` during this time. |
+| `security.public-post-paths` | see file | Paths that accept `POST` requests without a token. |
+| `security.public-paths` | see file | Paths that accept any request without a token. |
+| `spring.security.oauth2.resourceserver.jwt.authorities-claim-name` | `role` | Token claim that holds the user's role. Must match `TokenClaims.ROLE`. |
+| `spring.security.oauth2.resourceserver.jwt.authority-prefix` | `ROLE_` | Prefix added to the role, so that `hasRole` finds it. |
 | `cors.allowed-origins` | `${CORS_ALLOWED_ORIGINS}` | Websites that may call the API from a browser, separated by commas. |
 | `cors.allowed-methods` | see file | HTTP methods allowed from those websites. |
 | `cors.allowed-headers` | see file | Request headers allowed from those websites. |
@@ -242,10 +246,9 @@ Custom metrics, recorded while the application handles requests:
 | `gym_authentication_failures_total` | Counter | none | Rejected login attempts. |
 | `gym_training_scheduling_seconds` | Timer | `class`, `method`, `exception` | Time taken to schedule a training. `exception` is `none` on success. |
 
-`gym_training_scheduling_seconds` is recorded by the `@Timed` annotation on `TrainingService.addTraining`. It appears
-after the first call.
+`gym_training_scheduling_seconds` is recorded by the `@Timed` annotation on `TrainingService.addTraining`.
 
-Counters start from zero when the application restarts.
+Each metric appears after its first event. Counters start from zero when the application restarts.
 
 ## Logging
 
@@ -274,9 +277,9 @@ mvn package -DskipTests
 ## Tests
 
 Unit tests are named `*Test` and don't need Docker or the database. Integration tests are named `*IT`.
-They cover the controllers and repositories and need a running Docker, but not `docker compose`:
-Testcontainers starts temporary `postgres:19` containers with the schema from `db/01_schema.sql`
-and removes them after the run.
+The controller tests start the whole application with mocked repositories, so they don't need Docker or the
+database. The repository tests need a running Docker, but not `docker compose`: Testcontainers starts temporary
+`postgres:19` containers with the schema from `db/01_schema.sql` and removes them after the run.
 
 Run the unit tests:
 

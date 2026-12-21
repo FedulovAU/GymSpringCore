@@ -1,6 +1,7 @@
 package gym.data;
 
 import gym.enums.Role;
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -8,13 +9,12 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-
-import java.time.Instant;
 
 @Entity
 @Table(name = "users", uniqueConstraints = {
@@ -55,17 +55,8 @@ public class UserEntity {
     @Column(name = "role", nullable = false, updatable = false, length = 255)
     private Role role;
 
-    @Column(name = "token_version", nullable = false)
-    private int tokenVersion;
-
-    @Column(name = "failed_attempts", nullable = false)
-    private int failedAttempts;
-
-    @Column(name = "last_failed_at")
-    private Instant lastFailedAt;
-
-    @Column(name = "locked_until")
-    private Instant lockedUntil;
+    @OneToOne(mappedBy = "user", optional = false, cascade = CascadeType.ALL)
+    private AuthenticationStateEntity authenticationState;
 
     @Override
     public int hashCode() {

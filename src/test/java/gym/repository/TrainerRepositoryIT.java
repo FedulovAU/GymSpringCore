@@ -1,6 +1,7 @@
 package gym.repository;
 
 import gym.data.TrainerEntity;
+import gym.enums.Role;
 import gym.enums.TrainingType;
 import gym.integration.RepositoryIT;
 import gym.integration.TestEntities;
@@ -43,6 +44,21 @@ class TrainerRepositoryIT {
         persist("Anna", "Lee");
 
         assertTrue(trainerRepository.findByUsername(UNKNOWN_USERNAME).isEmpty());
+    }
+
+    @Test
+    void findUserIdByTrainerId_existingTrainer_returnsIdOfItsUser() {
+        entityManager.persist(TestEntities.user("Kate", "Green", Role.TRAINEE));
+        var trainer = persist("Anna", "Lee");
+
+        var found = trainerRepository.findUserIdByTrainerId(trainer.getId()).orElseThrow();
+
+        assertEquals(trainer.getUser().getId(), found.getUserId());
+    }
+
+    @Test
+    void findUserIdByTrainerId_unknownId_returnsEmpty() {
+        assertTrue(trainerRepository.findUserIdByTrainerId(UNKNOWN_ID).isEmpty());
     }
 
     @Test

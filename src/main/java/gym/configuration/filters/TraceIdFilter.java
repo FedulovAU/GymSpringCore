@@ -1,4 +1,4 @@
-package gym.filters;
+package gym.configuration.filters;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;

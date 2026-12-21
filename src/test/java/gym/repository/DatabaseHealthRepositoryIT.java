@@ -13,7 +13,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class DatabaseHealthRepositoryIT {
 
     private static final Set<String> TABLES =
-            Set.of("users", "training_type", "trainee", "trainer", "assigned_trainers", "training");
+            Set.of(
+                    "users",
+                    "authentication_state",
+                    "training_type",
+                    "trainee",
+                    "trainer",
+                    "assigned_trainers",
+                    "training");
 
     private final DatabaseHealthRepository databaseHealthRepository;
 

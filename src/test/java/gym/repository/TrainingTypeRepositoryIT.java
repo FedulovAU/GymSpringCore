@@ -5,7 +5,8 @@ import gym.enums.TrainingType;
 import gym.integration.RepositoryIT;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -26,12 +27,13 @@ class TrainingTypeRepositoryIT {
     }
 
     @Test
-    void findAll_schemaTypes_returnsEveryTypeOrderedById() {
+    void findAll_schemaTypes_returnsEveryType() {
         var found = trainingTypeRepository.findAll();
 
-        var ids = found.stream().map(TrainingTypeEntity::getId).toList();
-        var types = found.stream().map(TrainingTypeEntity::getTrainingType).toList();
-        assertEquals(List.of(1L, 2L, 3L), ids);
-        assertEquals(List.of(TrainingType.values()), types);
+        var ids = found.stream().map(TrainingTypeEntity::getId).collect(Collectors.toSet());
+        var types = found.stream().map(TrainingTypeEntity::getTrainingType).collect(Collectors.toSet());
+        assertEquals(Set.of(1L, 2L, 3L), ids);
+        assertEquals(Set.of(TrainingType.values()), types);
+        assertEquals(TrainingType.values().length, found.size());
     }
 }
