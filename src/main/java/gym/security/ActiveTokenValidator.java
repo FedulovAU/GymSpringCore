@@ -1,6 +1,6 @@
 package gym.security;
 
-import gym.repository.UserRepository;
+import gym.repository.AuthenticationStateRepository;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidatorResult;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -9,17 +9,17 @@ import org.springframework.stereotype.Component;
 
 @Component
 public class ActiveTokenValidator implements OAuth2TokenValidator<Jwt> {
-    private final UserRepository userRepository;
+    private final AuthenticationStateRepository authenticationStateRepository;
 
-    public ActiveTokenValidator(UserRepository userRepository) {
-        this.userRepository = userRepository;
+    public ActiveTokenValidator(AuthenticationStateRepository authenticationStateRepository) {
+        this.authenticationStateRepository = authenticationStateRepository;
     }
 
     @Override
     public OAuth2TokenValidatorResult validate(Jwt token) {
         Long userId = Long.valueOf(token.getSubject());
         int tokenVersion = token.<Long>getClaim(TokenClaims.TOKEN_VERSION).intValue();
-        return userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(userId, tokenVersion)
+        return authenticationStateRepository.existsByUserIdAndTokenVersion(userId, tokenVersion)
                 ? OAuth2TokenValidatorResult.success()
                 : OAuth2TokenValidatorResult.failure(BearerTokenErrors.invalidToken("Token is revoked."));
     }

@@ -22,13 +22,13 @@ public class TestTokens {
         this.jwtEncoder = jwtEncoder;
     }
 
-    public String accessToken(UserEntity user) {
+    public String accessToken(UserEntity user, int tokenVersion) {
         var issuedAt = Instant.now();
         var header = JwsHeader.with(MacAlgorithm.HS256).build();
         var claims = JwtClaimsSet.builder()
                 .subject(user.getId().toString())
                 .claim(TokenClaims.ROLE, user.getRole().name())
-                .claim(TokenClaims.TOKEN_VERSION, user.getAuthenticationState().getTokenVersion())
+                .claim(TokenClaims.TOKEN_VERSION, tokenVersion)
                 .issuedAt(issuedAt)
                 .expiresAt(issuedAt.plus(LIFETIME))
                 .build();

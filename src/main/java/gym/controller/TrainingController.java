@@ -1,7 +1,6 @@
 package gym.controller;
 
 import gym.configuration.openapi.ApiDescriptions;
-import gym.configuration.openapi.Problem;
 import gym.dto.request.AddTraining;
 import gym.dto.response.TrainingTypes;
 import gym.service.TrainingService;
@@ -13,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -37,27 +37,27 @@ public class TrainingController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
             description = ApiDescriptions.RESPONSE_TRAINEE_OR_TRAINER_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409",
             description = ApiDescriptions.RESPONSE_TRAINING_CONFLICT,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @PreAuthorize("hasRole('TRAINER')")
     @PostMapping
     @ResponseStatus(HttpStatus.OK)
@@ -71,12 +71,12 @@ public class TrainingController {
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @PreAuthorize("hasRole('TRAINEE')")
     @GetMapping("/training-types")
     @ResponseStatus(HttpStatus.OK)

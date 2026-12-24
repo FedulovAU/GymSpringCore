@@ -8,6 +8,7 @@ import gym.service.exception.CannotRegisterTrainerException;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.IncorrectCurrentPasswordException;
 import gym.service.exception.InvalidCredentialsException;
+import gym.service.exception.NotProfileOwnerException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.exception.TooManyLoginAttemptsException;
 import org.springframework.context.MessageSourceResolvable;
@@ -63,6 +64,12 @@ public class GymExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleAccessDenied(AccessDeniedException exception, WebRequest request) {
         var status = HttpStatus.FORBIDDEN;
         return problem(status, "access-denied", "Access Denied", exception.getMessage(), request);
+    }
+
+    @ExceptionHandler(NotProfileOwnerException.class)
+    public ProblemDetail handleNotProfileOwner(NotProfileOwnerException exception, WebRequest request) {
+        var status = HttpStatus.FORBIDDEN;
+        return problem(status, "not-profile-owner", "Not Profile Owner", exception.getMessage(), request);
     }
 
     @ExceptionHandler(IncorrectCurrentPasswordException.class)

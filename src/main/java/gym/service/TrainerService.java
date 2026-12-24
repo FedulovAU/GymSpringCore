@@ -35,6 +35,7 @@ public class TrainerService {
     private final TraineeRepository traineeRepository;
     private final TrainingTypeRepository trainingTypeRepository;
     private final UserRepository userRepository;
+    private final AuthenticationService authenticationService;
     private final UsernameGenerator usernameGenerator;
     private final PasswordGenerator passwordGenerator;
     private final GymMapper gymMapper;
@@ -45,6 +46,7 @@ public class TrainerService {
             TraineeRepository traineeRepository,
             TrainingTypeRepository trainingTypeRepository,
             UserRepository userRepository,
+            AuthenticationService authenticationService,
             UsernameGenerator usernameGenerator,
             PasswordGenerator passwordGenerator,
             GymMapper gymMapper,
@@ -53,6 +55,7 @@ public class TrainerService {
         this.traineeRepository = traineeRepository;
         this.trainingTypeRepository = trainingTypeRepository;
         this.userRepository = userRepository;
+        this.authenticationService = authenticationService;
         this.usernameGenerator = usernameGenerator;
         this.passwordGenerator = passwordGenerator;
         this.gymMapper = gymMapper;
@@ -76,6 +79,7 @@ public class TrainerService {
             throw new CannotRegisterTrainerException("Trainer cannot be registered. Please try again.", exception);
         }
 
+        authenticationService.createState(trainerEntity.getUser().getId());
         gymMetrics.countRegistration(Role.TRAINER);
         log.info("createTrainer completed, trainerId={}.", trainerEntity.getId());
         return gymMapper.toTrainer(trainerEntity);
@@ -103,9 +107,9 @@ public class TrainerService {
         }
 
         var passwordHash = passwordGenerator.encode(request.newPassword());
-        int tokenVersion = trainer.getUser().getAuthenticationState().getTokenVersion() + 1;
-        var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), passwordHash, tokenVersion);
+        var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), passwordHash);
         userRepository.save(updatedUser);
+        authenticationService.revokeTokens(trainer.getUser().getId());
         log.info("changePassword completed, trainerId={}.", trainer.getId());
     }
 
@@ -131,9 +135,9 @@ public class TrainerService {
         TrainerEntity trainer = trainerRepository.findById(id)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainer not found."));
         boolean isActive = !trainer.getUser().isActive();
-        int tokenVersion = trainer.getUser().getAuthenticationState().getTokenVersion() + 1;
-        var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), isActive, tokenVersion);
+        var updatedUser = gymMapper.toUpdatedUser(trainer.getUser(), isActive);
         userRepository.save(updatedUser);
+        authenticationService.revokeTokens(trainer.getUser().getId());
         log.info("switchActive completed, trainerId={}, isActive={}.", trainer.getId(), isActive);
         return isActive;
     }

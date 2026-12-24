@@ -2,19 +2,14 @@ package gym.data;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.ForeignKey;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 
 import java.time.Instant;
 
@@ -31,11 +26,8 @@ public class AuthenticationStateEntity {
     @Column(name = "id", nullable = false, updatable = false)
     private Long id;
 
-    @OneToOne(optional = false)
-    @JoinColumn(name = "user_id", nullable = false, updatable = false,
-            foreignKey = @ForeignKey(name = "fk_authentication_state_user"))
-    @OnDelete(action = OnDeleteAction.CASCADE)
-    private UserEntity user;
+    @Column(name = "user_id", nullable = false, updatable = false)
+    private Long userId;
 
     @Column(name = "token_version", nullable = false)
     private int tokenVersion;
@@ -51,7 +43,7 @@ public class AuthenticationStateEntity {
 
     @Override
     public int hashCode() {
-        return user.hashCode();
+        return userId.hashCode();
     }
 
     @Override
@@ -61,6 +53,6 @@ public class AuthenticationStateEntity {
             return false;
         }
 
-        return user.equals(other.getUser());
+        return userId.equals(other.getUserId());
     }
 }

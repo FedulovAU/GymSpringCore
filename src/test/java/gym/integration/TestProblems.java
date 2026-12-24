@@ -41,6 +41,11 @@ public final class TestProblems {
         return problem(HttpStatus.FORBIDDEN, "access-denied", "Access Denied", "Access Denied", path);
     }
 
+    public static ProblemDetail notProfileOwner(String path) {
+        var detail = "Only the owner can change or delete this profile.";
+        return problem(HttpStatus.FORBIDDEN, "not-profile-owner", "Not Profile Owner", detail, path);
+    }
+
     public static ProblemDetail profileNotFound(String detail, String path) {
         return problem(HttpStatus.NOT_FOUND, "profile-not-found", "Profile Not Found", detail, path);
     }

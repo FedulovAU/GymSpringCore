@@ -21,10 +21,10 @@ public final class ApiDescriptions {
     public static final String NEW_PASSWORD = PASSWORD + " Must be different from the old one.";
     public static final String CURRENT_PASSWORD = "User's current password.";
 
-    public static final String TRAINING_ID = "References a training session.";
+    public static final String TRAINING_ID = "Training id.";
     public static final String TRAINEE_ID = "Must reference an active trainee.";
     public static final String TRAINER_ID = "Must reference an active trainer.";
-    public static final String TRAINING_TYPE_ID = "References a category of the training session.";
+    public static final String TRAINING_TYPE_ID = "Training type id.";
     public static final String TRAINER_IDS = "Array of ids, that reference active trainers. Comma-separated.";
 
     public static final String TRAINING_TYPE = "Category of the training session.";
@@ -41,17 +41,18 @@ public final class ApiDescriptions {
     public static final String TRAINERS = "List of trainers.";
     public static final String TRAININGS = "List of trainings.";
 
+    public static final String RETURNED_TRAINEE_ID = "Trainee id.";
+    public static final String RETURNED_TRAINER_ID = "Trainer id.";
+    public static final String RETURNED_USERNAME =
+            "Unique username, built from the first and last name, with a numeric suffix if it was taken.";
+    public static final String RETURNED_FIRST_NAME = "User's first name.";
+    public static final String RETURNED_LAST_NAME = "User's last name.";
+    public static final String RETURNED_ADDRESS = "User's residential address. Null when not provided.";
+    public static final String RETURNED_TRAINING_NAME = "Training name.";
+
     public static final String ACCESS_TOKEN = "JWT to send in the `Authorization` header.";
     public static final String TOKEN_TYPE = "Authentication scheme of the token.";
     public static final String EXPIRES_IN = "Token lifetime in seconds.";
-
-    public static final String PROBLEM = "Error details, as defined by RFC 9457.";
-    public static final String PROBLEM_TYPE = "URI that identifies the kind of error.";
-    public static final String PROBLEM_TITLE = "Short summary of the kind of error.";
-    public static final String PROBLEM_STATUS = "HTTP status code.";
-    public static final String PROBLEM_DETAIL = "What went wrong. Lists all violations when validation fails.";
-    public static final String PROBLEM_INSTANCE = "Path of the request that failed.";
-    public static final String TRACE_ID = "Trace id of the request, from the `X-Request-Id` header or generated.";
 
     public static final String RESPONSE_BAD_REQUEST = "The request is malformed or fails validation.";
     public static final String RESPONSE_UNAUTHORIZED = "The token is missing, invalid, expired or revoked.";

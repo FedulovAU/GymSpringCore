@@ -1,6 +1,6 @@
 package gym.security;
 
-import gym.repository.UserRepository;
+import gym.repository.AuthenticationStateRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -20,13 +20,13 @@ class ActiveTokenValidatorTest {
     private static final int TOKEN_VERSION = 4;
 
     @Mock
-    private UserRepository userRepository;
+    private AuthenticationStateRepository authenticationStateRepository;
 
     private ActiveTokenValidator validator;
 
     @BeforeEach
     void setUp() {
-        validator = new ActiveTokenValidator(userRepository);
+        validator = new ActiveTokenValidator(authenticationStateRepository);
     }
 
     private static Jwt jwt() {
@@ -39,19 +39,19 @@ class ActiveTokenValidatorTest {
 
     @Test
     void validate_currentTokenVersion_succeeds() {
-        when(userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(USER_ID, TOKEN_VERSION))
+        when(authenticationStateRepository.existsByUserIdAndTokenVersion(USER_ID, TOKEN_VERSION))
                 .thenReturn(true);
 
         assertFalse(validator.validate(jwt()).hasErrors());
-        verify(userRepository).existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(USER_ID, TOKEN_VERSION);
+        verify(authenticationStateRepository).existsByUserIdAndTokenVersion(USER_ID, TOKEN_VERSION);
     }
 
     @Test
     void validate_revokedToken_fails() {
-        when(userRepository.existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(USER_ID, TOKEN_VERSION))
+        when(authenticationStateRepository.existsByUserIdAndTokenVersion(USER_ID, TOKEN_VERSION))
                 .thenReturn(false);
 
         assertTrue(validator.validate(jwt()).hasErrors());
-        verify(userRepository).existsByIdAndAuthenticationStateTokenVersionAndIsActiveTrue(USER_ID, TOKEN_VERSION);
+        verify(authenticationStateRepository).existsByUserIdAndTokenVersion(USER_ID, TOKEN_VERSION);
     }
 }

@@ -16,7 +16,7 @@ public record Training(
         @Schema(description = ApiDescriptions.TRAINER, example = ApiDescriptions.TRAINER_EXAMPLE)
         Trainer trainer,
 
-        @Schema(description = ApiDescriptions.TRAINING_NAME, example = "Morning WOD")
+        @Schema(description = ApiDescriptions.RETURNED_TRAINING_NAME, example = "Morning WOD")
         String trainingName,
 
         @Schema(description = ApiDescriptions.TRAINING_TYPE, example = "CROSSFIT")

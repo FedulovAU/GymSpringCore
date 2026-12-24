@@ -67,7 +67,10 @@ Every user is either a trainee or a trainer. There is no admin role, so nobody c
 | Any trainer | `GET /trainers`, `GET /trainers/not-assigned`, `POST /trainers/trainings`, `POST /trainings` |
 
 `{id}` is the id of the trainee or trainer profile, not the user id stored in the token. The application loads the
-profile and compares its user with the token's user. A token with the wrong role or of another user gets `403`.
+profile and compares its user with the token's user.
+
+A token with the wrong role gets `403` with the problem type `access-denied`. A token of another user gets `403` with
+the problem type `not-profile-owner`.
 
 ## Database
 
@@ -117,6 +120,10 @@ scripts there in alphabetical order:
 |---|---|
 | `01_schema.sql` | Creates the tables and the training types `FITNESS`, `BODY_BUILDING`, `CROSSFIT`. |
 | `02_data.sql` | Seed users with their authentication state, trainees, trainers and trainings. |
+
+The `authentication_state` table holds token versions and failed login attempts. It is deliberately separate from
+`users`, as if it belonged to an external authentication service: `user_id` has no foreign key, and the application
+creates and deletes the rows itself.
 
 PostgreSQL runs these scripts only when the container starts with an empty database. If a
 script fails, the container doesn't start. Restarting the application keeps the data. To reset

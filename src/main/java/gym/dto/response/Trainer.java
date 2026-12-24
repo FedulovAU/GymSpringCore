@@ -7,16 +7,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
 public record Trainer(
-        @Schema(description = ApiDescriptions.TRAINER_ID, example = "2")
+        @Schema(description = ApiDescriptions.RETURNED_TRAINER_ID, example = "2")
         long id,
 
-        @Schema(description = ApiDescriptions.USERNAME, example = "Anna_Lee")
+        @Schema(description = ApiDescriptions.RETURNED_USERNAME, example = "Anna_Lee")
         String username,
 
-        @Schema(description = ApiDescriptions.FIRST_NAME, example = "Anna")
+        @Schema(description = ApiDescriptions.RETURNED_FIRST_NAME, example = "Anna")
         String firstName,
 
-        @Schema(description = ApiDescriptions.LAST_NAME, example = "Lee")
+        @Schema(description = ApiDescriptions.RETURNED_LAST_NAME, example = "Lee")
         String lastName,
 
         @Schema(description = ApiDescriptions.TRAINING_TYPE, example = "CROSSFIT")

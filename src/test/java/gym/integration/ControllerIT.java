@@ -1,5 +1,6 @@
 package gym.integration;
 
+import gym.repository.AuthenticationStateRepository;
 import gym.repository.DatabaseHealthRepository;
 import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
@@ -26,6 +27,7 @@ import java.lang.annotation.Target;
 @AutoConfigureMockMvc
 @Import({ApiClient.class, RestAssuredClient.class, TestTokens.class})
 @MockitoBean(types = {
+        AuthenticationStateRepository.class,
         DatabaseHealthRepository.class,
         TraineeRepository.class,
         TrainerRepository.class,

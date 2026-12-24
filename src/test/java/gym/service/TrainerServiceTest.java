@@ -1,6 +1,5 @@
 package gym.service;
 
-import gym.data.AuthenticationStateEntity;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingTypeEntity;
@@ -72,6 +71,8 @@ class TrainerServiceTest {
     @Mock
     private UserRepository userRepository;
     @Mock
+    private AuthenticationService authenticationService;
+    @Mock
     private UsernameGenerator usernameGenerator;
     @Mock
     private PasswordGenerator passwordGenerator;
@@ -87,6 +88,7 @@ class TrainerServiceTest {
                 traineeRepository,
                 trainingTypeRepository,
                 userRepository,
+                authenticationService,
                 usernameGenerator,
                 passwordGenerator,
                 new GymMapper(),
@@ -102,9 +104,6 @@ class TrainerServiceTest {
         user.setUsername(USERNAME);
         user.setBaseUsername(USERNAME);
         user.setUsernameSuffix(0);
-        var state = new AuthenticationStateEntity();
-        state.setUser(user);
-        user.setAuthenticationState(state);
         return user;
     }
 
@@ -141,6 +140,7 @@ class TrainerServiceTest {
         when(trainerRepository.save(any())).then(invocation -> {
             TrainerEntity trainer = invocation.getArgument(0);
             trainer.setId(ID);
+            trainer.getUser().setId(USER_ID);
             return trainer;
         });
 
@@ -156,6 +156,7 @@ class TrainerServiceTest {
         verify(trainingTypeRepository).findByTrainingType(TrainingType.CROSSFIT);
         verify(usernameGenerator).generate("Anna", "Lee");
         verify(passwordGenerator).generate();
+        verify(authenticationService).createState(USER_ID);
         verify(gymMetrics).countRegistration(Role.TRAINER);
         verify(crossfit).getTrainingType();
     }
@@ -178,7 +179,7 @@ class TrainerServiceTest {
         verify(usernameGenerator).generate("Anna", "Lee");
         verify(passwordGenerator).generate();
         verify(trainerRepository).save(any());
-        verifyNoInteractions(gymMetrics);
+        verifyNoInteractions(gymMetrics, authenticationService);
     }
 
     @Test
@@ -188,7 +189,7 @@ class TrainerServiceTest {
         var request = new CreateTrainer("Anna", "Lee", TrainingType.CROSSFIT);
         assertThrows(ProfileNotFoundException.class, () -> service.createTrainer(request));
 
-        verifyNoInteractions(gymMetrics);
+        verifyNoInteractions(gymMetrics, authenticationService);
         verify(trainingTypeRepository).findByTrainingType(TrainingType.CROSSFIT);
         verifyNoInteractions(trainerRepository, usernameGenerator);
     }
@@ -243,8 +244,8 @@ class TrainerServiceTest {
         inOrder.verify(trainerRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
-                && u.getPassword().equals(NEW_PASSWORD_HASH)
-                && u.getAuthenticationState().getTokenVersion() == 1));
+                && u.getPassword().equals(NEW_PASSWORD_HASH)));
+        verify(authenticationService).revokeTokens(USER_ID);
         verify(passwordGenerator).matches(PASSWORD, PASSWORD_HASH);
         verify(passwordGenerator).encode(NEW_PASSWORD);
     }
@@ -262,6 +263,7 @@ class TrainerServiceTest {
         verify(passwordGenerator).matches(PASSWORD, PASSWORD_HASH);
         verify(passwordGenerator, never()).encode(any());
         verify(userRepository, never()).save(any());
+        verifyNoInteractions(authenticationService);
     }
 
     @Test
@@ -274,6 +276,7 @@ class TrainerServiceTest {
         verify(userRepository).findLockedById(USER_ID);
         verify(trainerRepository).findById(ID);
         verify(userRepository, never()).save(any());
+        verifyNoInteractions(authenticationService);
     }
 
     @Test
@@ -347,8 +350,8 @@ class TrainerServiceTest {
         inOrder.verify(trainerRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
-                && u.getAuthenticationState().getTokenVersion() == 1
                 && !u.isActive()));
+        verify(authenticationService).revokeTokens(USER_ID);
     }
 
     @Test

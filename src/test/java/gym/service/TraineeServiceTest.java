@@ -1,6 +1,5 @@
 package gym.service;
 
-import gym.data.AuthenticationStateEntity;
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingTypeEntity;
@@ -72,6 +71,8 @@ class TraineeServiceTest {
     @Mock
     private UserRepository userRepository;
     @Mock
+    private AuthenticationService authenticationService;
+    @Mock
     private UsernameGenerator usernameGenerator;
     @Mock
     private PasswordGenerator passwordGenerator;
@@ -86,6 +87,7 @@ class TraineeServiceTest {
                 traineeRepository,
                 trainerRepository,
                 userRepository,
+                authenticationService,
                 usernameGenerator,
                 passwordGenerator,
                 new GymMapper(),
@@ -101,9 +103,6 @@ class TraineeServiceTest {
         user.setUsername(USERNAME);
         user.setBaseUsername(USERNAME);
         user.setUsernameSuffix(0);
-        var state = new AuthenticationStateEntity();
-        state.setUser(user);
-        user.setAuthenticationState(state);
         return user;
     }
 
@@ -146,6 +145,7 @@ class TraineeServiceTest {
         when(traineeRepository.save(any())).then(invocation -> {
             TraineeEntity trainee = invocation.getArgument(0);
             trainee.setId(ID);
+            trainee.getUser().setId(USER_ID);
             return trainee;
         });
 
@@ -161,6 +161,7 @@ class TraineeServiceTest {
                 && t.getAddress().equals("1 Main St")));
         verify(usernameGenerator).generate("John", "Smith");
         verify(passwordGenerator).generate();
+        verify(authenticationService).createState(USER_ID);
         verify(gymMetrics).countRegistration(Role.TRAINEE);
     }
 
@@ -179,7 +180,7 @@ class TraineeServiceTest {
         verify(usernameGenerator).generate("John", "Smith");
         verify(passwordGenerator).generate();
         verify(traineeRepository).save(any());
-        verifyNoInteractions(gymMetrics);
+        verifyNoInteractions(gymMetrics, authenticationService);
     }
 
     @Test
@@ -255,8 +256,8 @@ class TraineeServiceTest {
         inOrder.verify(traineeRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
-                && u.getPassword().equals(NEW_PASSWORD_HASH)
-                && u.getAuthenticationState().getTokenVersion() == 1));
+                && u.getPassword().equals(NEW_PASSWORD_HASH)));
+        verify(authenticationService).revokeTokens(USER_ID);
         verify(passwordGenerator).matches(PASSWORD, PASSWORD_HASH);
         verify(passwordGenerator).encode(NEW_PASSWORD);
     }
@@ -274,6 +275,7 @@ class TraineeServiceTest {
         verify(passwordGenerator).matches(PASSWORD, PASSWORD_HASH);
         verify(passwordGenerator, never()).encode(any());
         verify(userRepository, never()).save(any());
+        verifyNoInteractions(authenticationService);
     }
 
     @Test
@@ -286,6 +288,7 @@ class TraineeServiceTest {
         verify(userRepository).findLockedById(USER_ID);
         verify(traineeRepository).findById(ID);
         verify(userRepository, never()).save(any());
+        verifyNoInteractions(authenticationService);
     }
 
     @Test
@@ -381,8 +384,8 @@ class TraineeServiceTest {
         inOrder.verify(traineeRepository).findById(ID);
         verify(userRepository).save(argThat(u -> u.getId().equals(USER_ID)
                 && u.getUsername().equals(USERNAME)
-                && u.getAuthenticationState().getTokenVersion() == 1
                 && !u.isActive()));
+        verify(authenticationService).revokeTokens(USER_ID);
     }
 
     @Test
@@ -396,6 +399,7 @@ class TraineeServiceTest {
         inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(traineeRepository).findByUsername(USERNAME);
         verify(traineeRepository).delete(trainee);
+        verify(authenticationService).deleteState(USER_ID);
     }
 
     @Test
@@ -406,6 +410,7 @@ class TraineeServiceTest {
 
         verify(userRepository).findLockedById(USER_ID);
         verify(traineeRepository, never()).delete(any());
+        verifyNoInteractions(authenticationService);
         verify(traineeRepository).findByUsername(USERNAME);
     }
 }

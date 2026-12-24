@@ -1,7 +1,6 @@
 package gym.controller;
 
 import gym.configuration.openapi.ApiDescriptions;
-import gym.configuration.openapi.Problem;
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.TraineeTrainingsFilter;
@@ -10,6 +9,7 @@ import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
 import gym.dto.response.Trainings;
 import gym.security.CurrentUserId;
+import gym.security.TraineeAuthChecks;
 import gym.service.TraineeService;
 import gym.service.TrainingService;
 import gym.service.exception.ProfileNotFoundException;
@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -41,10 +42,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class TraineeController {
     private final TraineeService traineeService;
     private final TrainingService trainingService;
+    private final TraineeAuthChecks traineeAuthChecks;
 
-    public TraineeController(TraineeService traineeService, TrainingService trainingService) {
+    public TraineeController(
+            TraineeService traineeService,
+            TrainingService trainingService,
+            TraineeAuthChecks traineeAuthChecks) {
         this.traineeService = traineeService;
         this.trainingService = trainingService;
+        this.traineeAuthChecks = traineeAuthChecks;
     }
 
     @Operation(summary = "Register a trainee",
@@ -53,12 +59,12 @@ public class TraineeController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409",
             description = ApiDescriptions.RESPONSE_REGISTRATION_CONFLICT,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @SecurityRequirements
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
@@ -72,22 +78,22 @@ public class TraineeController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
             description = ApiDescriptions.RESPONSE_TRAINEE_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @PreAuthorize("hasRole('TRAINEE')")
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
@@ -102,29 +108,30 @@ public class TraineeController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
             description = ApiDescriptions.RESPONSE_TRAINEE_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
-    @PreAuthorize("hasRole('TRAINEE') and this.isOwner(#id, #userId)")
+                schema = @Schema(implementation = ProblemDetail.class)))
+    @PreAuthorize("hasRole('TRAINEE')")
     @PutMapping("/{id}")
     @ResponseStatus(HttpStatus.OK)
     public Trainee update(
             @CurrentUserId long userId,
             @PathVariable long id,
             @Valid @RequestBody UpdateTrainee request) {
+        traineeAuthChecks.checkOwner(id, userId);
         return traineeService.updateTrainee(userId, id, request);
     }
 
@@ -134,26 +141,27 @@ public class TraineeController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
             description = ApiDescriptions.RESPONSE_TRAINEE_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
-    @PreAuthorize("hasRole('TRAINEE') and this.isOwnerByUsername(#username, #userId)")
+                schema = @Schema(implementation = ProblemDetail.class)))
+    @PreAuthorize("hasRole('TRAINEE')")
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@CurrentUserId long userId, @RequestParam String username) {
+        traineeAuthChecks.checkOwnerByUsername(username, userId);
         traineeService.deleteProfile(userId, username);
     }
 
@@ -163,29 +171,30 @@ public class TraineeController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST_OR_PASSWORD,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
             description = ApiDescriptions.RESPONSE_TRAINEE_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
-    @PreAuthorize("hasRole('TRAINEE') and this.isOwner(#id, #userId)")
+                schema = @Schema(implementation = ProblemDetail.class)))
+    @PreAuthorize("hasRole('TRAINEE')")
     @PatchMapping("/{id}/password")
     @ResponseStatus(HttpStatus.OK)
     public void changePassword(
             @CurrentUserId long userId,
             @PathVariable long id,
             @Valid @RequestBody ChangePassword request) {
+        traineeAuthChecks.checkOwner(id, userId);
         traineeService.changePassword(userId, id, request);
     }
 
@@ -195,29 +204,30 @@ public class TraineeController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
             description = ApiDescriptions.RESPONSE_TRAINEE_OR_TRAINERS_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
-    @PreAuthorize("hasRole('TRAINEE') and this.isOwner(#id, #userId)")
+                schema = @Schema(implementation = ProblemDetail.class)))
+    @PreAuthorize("hasRole('TRAINEE')")
     @PatchMapping("/{id}/trainers")
     @ResponseStatus(HttpStatus.OK)
     public Trainee updateAssignedTrainers(
             @CurrentUserId long userId,
             @PathVariable long id,
             @Valid @RequestBody UpdateAssignedTrainers request) {
+        traineeAuthChecks.checkOwner(id, userId);
         return traineeService.updateAssignedTrainers(userId, id, request);
     }
 
@@ -227,26 +237,27 @@ public class TraineeController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
             description = ApiDescriptions.RESPONSE_TRAINEE_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
-    @PreAuthorize("hasRole('TRAINEE') and this.isOwner(#id, #userId)")
+                schema = @Schema(implementation = ProblemDetail.class)))
+    @PreAuthorize("hasRole('TRAINEE')")
     @PatchMapping("/{id}/switch-active")
     @ResponseStatus(HttpStatus.OK)
     public void switchActive(@CurrentUserId long userId, @PathVariable long id) {
+        traineeAuthChecks.checkOwner(id, userId);
         traineeService.switchActive(userId, id);
     }
 
@@ -256,29 +267,21 @@ public class TraineeController {
             description = ApiDescriptions.RESPONSE_BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
             description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = Problem.class)))
+                schema = @Schema(implementation = ProblemDetail.class)))
     @PreAuthorize("hasRole('TRAINEE')")
     @PostMapping("/trainings")
     @ResponseStatus(HttpStatus.OK)
     public Trainings getTrainings(@Valid @RequestBody TraineeTrainingsFilter filter) {
         return trainingService.getTraineeTrainings(filter);
-    }
-
-    public boolean isOwner(long id, long userId) {
-        return traineeService.getUserId(id) == userId;
-    }
-
-    public boolean isOwnerByUsername(String username, long userId) {
-        return traineeService.getUserIdByUsername(username) == userId;
     }
 }

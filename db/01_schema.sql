@@ -19,8 +19,7 @@ CREATE TABLE authentication_state (
     failed_attempts  INTEGER NOT NULL DEFAULT 0,
     last_failed_at   TIMESTAMP WITH TIME ZONE,
     locked_until     TIMESTAMP WITH TIME ZONE,
-    CONSTRAINT uq_authentication_state_user UNIQUE (user_id),
-    CONSTRAINT fk_authentication_state_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+    CONSTRAINT uq_authentication_state_user UNIQUE (user_id)
 );
 
 CREATE TABLE training_type (

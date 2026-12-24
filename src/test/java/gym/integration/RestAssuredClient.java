@@ -27,12 +27,12 @@ public class RestAssuredClient {
         this.config = RestAssuredConfig.config().objectMapperConfig(mapperConfig);
     }
 
-    public RequestSpecification as(UserEntity user) {
+    public RequestSpecification as(UserEntity user, int tokenVersion) {
         return RestAssured.given()
                 .config(config)
                 .port(environment.getRequiredProperty(PORT_PROPERTY, Integer.class))
                 .header(TraceIdFilter.TRACE_ID_HEADER, TestProblems.TRACE_ID)
                 .contentType(ContentType.JSON)
-                .auth().oauth2(testTokens.accessToken(user));
+                .auth().oauth2(testTokens.accessToken(user, tokenVersion));
     }
 }

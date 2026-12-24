@@ -107,48 +107,19 @@ public class GymMapper {
         return training;
     }
 
-    public UserEntity toUpdatedUser(UserEntity user, String passwordHash, int tokenVersion) {
-        var updatedUser = toUserWithTokenVersion(user, tokenVersion);
+    public UserEntity toUpdatedUser(UserEntity user, String passwordHash) {
+        var updatedUser = copyUser(user);
         updatedUser.setPassword(passwordHash);
         return updatedUser;
     }
 
-    public UserEntity toUpdatedUser(UserEntity user, boolean isActive, int tokenVersion) {
-        var updatedUser = toUserWithTokenVersion(user, tokenVersion);
+    public UserEntity toUpdatedUser(UserEntity user, boolean isActive) {
+        var updatedUser = copyUser(user);
         updatedUser.setActive(isActive);
         return updatedUser;
     }
 
-    public UserEntity toUserWithTokenVersion(UserEntity user, int tokenVersion) {
-        var updatedUser = copyUser(user);
-        updatedUser.getAuthenticationState().setTokenVersion(tokenVersion);
-        return updatedUser;
-    }
-
-    public UserEntity toUserWithFailedAttempts(UserEntity user, int failedAttempts, Instant lastFailedAt) {
-        var updatedUser = copyUser(user);
-        var state = updatedUser.getAuthenticationState();
-        state.setFailedAttempts(failedAttempts);
-        state.setLastFailedAt(lastFailedAt);
-        state.setLockedUntil(null);
-        return updatedUser;
-    }
-
-    public UserEntity toLockedUser(UserEntity user, Instant lastFailedAt, Instant lockedUntil, int tokenVersion) {
-        var updatedUser = toUserWithTokenVersion(user, tokenVersion);
-        var state = updatedUser.getAuthenticationState();
-        state.setFailedAttempts(0);
-        state.setLastFailedAt(lastFailedAt);
-        state.setLockedUntil(lockedUntil);
-        return updatedUser;
-    }
-
-    public UserEntity toUserWithoutFailedAttempts(UserEntity user) {
-        return toUserWithFailedAttempts(user, 0, null);
-    }
-
-    public GymUserDetails toUserDetails(UserEntity user) {
-        var state = user.getAuthenticationState();
+    public GymUserDetails toUserDetails(UserEntity user, AuthenticationStateEntity state) {
         var lockedUntil = state.getLockedUntil();
         boolean isLocked = lockedUntil != null && lockedUntil.isAfter(Instant.now());
         return new GymUserDetails(
@@ -202,24 +173,7 @@ public class GymMapper {
         copy.setBaseUsername(user.getBaseUsername());
         copy.setUsernameSuffix(user.getUsernameSuffix());
         copy.setRole(user.getRole());
-        copy.setAuthenticationState(copyAuthenticationState(user.getAuthenticationState(), copy));
         return copy;
-    }
-
-    private static AuthenticationStateEntity copyAuthenticationState(AuthenticationStateEntity state, UserEntity user) {
-        var copy = toAuthenticationState(user);
-        copy.setId(state.getId());
-        copy.setTokenVersion(state.getTokenVersion());
-        copy.setFailedAttempts(state.getFailedAttempts());
-        copy.setLastFailedAt(state.getLastFailedAt());
-        copy.setLockedUntil(state.getLockedUntil());
-        return copy;
-    }
-
-    private static AuthenticationStateEntity toAuthenticationState(UserEntity user) {
-        var state = new AuthenticationStateEntity();
-        state.setUser(user);
-        return state;
     }
 
     public TraineeEntity toTraineeEntity(
@@ -237,7 +191,6 @@ public class GymMapper {
         user.setUsername(username.username());
         user.setBaseUsername(username.baseUsername());
         user.setUsernameSuffix(username.suffix());
-        user.setAuthenticationState(toAuthenticationState(user));
 
         var traineeEntity = new TraineeEntity();
         traineeEntity.setUser(user);
@@ -263,7 +216,6 @@ public class GymMapper {
         user.setUsername(username.username());
         user.setBaseUsername(username.baseUsername());
         user.setUsernameSuffix(username.suffix());
-        user.setAuthenticationState(toAuthenticationState(user));
 
         var trainerEntity = new TrainerEntity();
         trainerEntity.setUser(user);

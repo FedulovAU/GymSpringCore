@@ -1,7 +1,6 @@
 package gym.data;
 
 import gym.enums.Role;
-import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -9,7 +8,6 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 import lombok.Getter;
@@ -54,9 +52,6 @@ public class UserEntity {
     @Enumerated(EnumType.STRING)
     @Column(name = "role", nullable = false, updatable = false, length = 255)
     private Role role;
-
-    @OneToOne(mappedBy = "user", optional = false, cascade = CascadeType.ALL)
-    private AuthenticationStateEntity authenticationState;
 
     @Override
     public int hashCode() {

@@ -6,21 +6,12 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
+import static gym.repository.RepositoryITPreconditionsUtil.TABLES;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 @RepositoryIT
 class DatabaseHealthRepositoryIT {
-
-    private static final Set<String> TABLES =
-            Set.of(
-                    "users",
-                    "authentication_state",
-                    "training_type",
-                    "trainee",
-                    "trainer",
-                    "assigned_trainers",
-                    "training");
 
     private final DatabaseHealthRepository databaseHealthRepository;
 

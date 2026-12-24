@@ -31,10 +31,14 @@ public final class TestEntities {
         user.setPassword("{noop}" + PASSWORD);
         user.setActive(true);
         user.setRole(role);
-        var state = new AuthenticationStateEntity();
-        state.setUser(user);
-        user.setAuthenticationState(state);
         return user;
+    }
+
+    public static AuthenticationStateEntity authenticationState(Long userId, int tokenVersion) {
+        var state = new AuthenticationStateEntity();
+        state.setUserId(userId);
+        state.setTokenVersion(tokenVersion);
+        return state;
     }
 
     public static TraineeEntity trainee(String firstName, String lastName) {
