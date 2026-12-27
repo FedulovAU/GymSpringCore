@@ -1,13 +1,13 @@
 package gym.dto.response;
 
-import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.description.SharedDescriptions;
 import gym.enums.TrainingType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 public record TrainingTypeReference(
-        @Schema(description = ApiDescriptions.TRAINING_TYPE_ID, example = "2")
+        @Schema(description = "Training type id.", example = "2")
         long id,
 
-        @Schema(description = ApiDescriptions.TRAINING_TYPE, example = "CROSSFIT")
+        @Schema(description = SharedDescriptions.TRAINING_TYPE, example = "CROSSFIT")
         TrainingType trainingType) {
 }

@@ -4,22 +4,17 @@ import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
 import gym.data.UserEntity;
+import gym.enums.Role;
+import gym.enums.TrainingType;
 import gym.integration.RepositoryIT;
-import gym.integration.TestEntities;
+import gym.repository.util.RepositoryITUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
-import static gym.repository.RepositoryITPreconditionsUtil.TRAINEE_JOHN_SMITH_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.TRAINING_DATE;
-import static gym.repository.RepositoryITPreconditionsUtil.UNKNOWN_ID;
-import static gym.repository.RepositoryITPreconditionsUtil.UNKNOWN_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.traineeJohnSmith;
-import static gym.repository.RepositoryITPreconditionsUtil.trainerAnnaLee;
-import static gym.repository.RepositoryITPreconditionsUtil.trainerMarkBrown;
-import static gym.repository.RepositoryITPreconditionsUtil.trainerSaraConnor;
-import static gym.repository.RepositoryITPreconditionsUtil.userKateGreen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -38,29 +33,29 @@ class TraineeRepositoryIT {
 
     @Test
     void findByUsername_existingTrainee_returnsTrainee() {
-        var trainee = entityManager.persist(traineeJohnSmith());
+        var trainee = entityManager.persist(RepositoryITUtil.buildTraineeEntity("John_Smith"));
         flushAndClear();
 
-        var found = traineeRepository.findByUsername(TRAINEE_JOHN_SMITH_USERNAME).orElseThrow();
+        var found = traineeRepository.findByUsername("John_Smith").orElseThrow();
 
         assertEquals(trainee.getId(), found.getId());
-        assertEquals(TRAINEE_JOHN_SMITH_USERNAME, found.getUser().getUsername());
-        assertEquals(TestEntities.BIRTH_DATE, found.getDateOfBirth());
-        assertEquals(TestEntities.ADDRESS, found.getAddress());
+        assertEquals("John_Smith", found.getUser().getUsername());
+        assertEquals(LocalDate.of(1990, 5, 17), found.getDateOfBirth());
+        assertEquals("12 Oak St", found.getAddress());
     }
 
     @Test
     void findByUsername_unknownUsername_returnsEmpty() {
-        entityManager.persist(traineeJohnSmith());
+        entityManager.persist(RepositoryITUtil.buildTraineeEntity("John_Smith"));
         flushAndClear();
 
-        assertTrue(traineeRepository.findByUsername(UNKNOWN_USERNAME).isEmpty());
+        assertTrue(traineeRepository.findByUsername("Leo_Stone").isEmpty());
     }
 
     @Test
     void findUserIdByTraineeId_existingTrainee_returnsIdOfItsUser() {
-        entityManager.persist(userKateGreen());
-        var trainee = entityManager.persist(traineeJohnSmith());
+        entityManager.persist(RepositoryITUtil.buildUserEntity("Kate_Green", Role.TRAINEE));
+        var trainee = entityManager.persist(RepositoryITUtil.buildTraineeEntity("John_Smith"));
         flushAndClear();
 
         var found = traineeRepository.findUserIdByTraineeId(trainee.getId()).orElseThrow();
@@ -70,37 +65,45 @@ class TraineeRepositoryIT {
 
     @Test
     void findUserIdByTraineeId_unknownId_returnsEmpty() {
-        assertTrue(traineeRepository.findUserIdByTraineeId(UNKNOWN_ID).isEmpty());
+        assertTrue(traineeRepository.findUserIdByTraineeId(999L).isEmpty());
     }
 
     @Test
     void findTrainersNotAssigned_assignedAndInactiveTrainers_returnsOnlyActiveNotAssigned() {
-        var assigned = entityManager.persist(trainerAnnaLee());
-        var notAssigned = entityManager.persist(trainerMarkBrown());
-        var inactive = trainerSaraConnor();
+        var assigned = RepositoryITUtil.buildTrainerEntity("Anna_Lee", TrainingType.CROSSFIT);
+        var notAssigned = RepositoryITUtil.buildTrainerEntity("Mark_Brown", TrainingType.FITNESS);
+        var inactive = RepositoryITUtil.buildTrainerEntity("Sara_Connor", TrainingType.CROSSFIT);
         inactive.getUser().setActive(false);
-        entityManager.persist(inactive);
-        var trainee = traineeJohnSmith();
+
+        var trainee = RepositoryITUtil.buildTraineeEntity("John_Smith");
         trainee.getTrainers().add(assigned);
+
+        entityManager.persist(assigned);
+        entityManager.persist(notAssigned);
+        entityManager.persist(inactive);
         entityManager.persist(trainee);
         flushAndClear();
 
-        var found = traineeRepository.findTrainersNotAssigned(TRAINEE_JOHN_SMITH_USERNAME);
+        var found = traineeRepository.findTrainersNotAssigned("John_Smith");
 
         assertEquals(List.of(notAssigned), found);
     }
 
     @Test
     void delete_traineeWithTraining_deletesUserAndTrainingButKeepsTrainer() {
-        var trainer = entityManager.persist(trainerAnnaLee());
-        var trainee = traineeJohnSmith();
+        var trainer = RepositoryITUtil.buildTrainerEntity("Anna_Lee", TrainingType.CROSSFIT);
+        var trainee = RepositoryITUtil.buildTraineeEntity("John_Smith");
         trainee.getTrainers().add(trainer);
+
+        var trainingDate = LocalDateTime.of(2030, 1, 10, 9, 0);
+        var training = RepositoryITUtil.buildTrainingEntity(trainee, trainer, "Morning WOD", trainingDate);
+
+        entityManager.persist(trainer);
         entityManager.persist(trainee);
-        var training = TestEntities.training(trainee, trainer, "Morning WOD", TRAINING_DATE);
         entityManager.persist(training);
         flushAndClear();
 
-        traineeRepository.delete(traineeRepository.findByUsername(TRAINEE_JOHN_SMITH_USERNAME).orElseThrow());
+        traineeRepository.delete(traineeRepository.findByUsername("John_Smith").orElseThrow());
         flushAndClear();
 
         assertNull(entityManager.find(TraineeEntity.class, trainee.getId()));

@@ -6,7 +6,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Set;
 
-import static gym.repository.RepositoryITPreconditionsUtil.TABLES;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -21,7 +20,16 @@ class DatabaseHealthRepositoryIT {
 
     @Test
     void findTableNames_createdSchema_returnsEveryTable() {
-        assertEquals(TABLES, Set.copyOf(databaseHealthRepository.findTableNames()));
+        var tables = Set.of(
+                "users",
+                "authentication_state",
+                "training_type",
+                "trainee",
+                "trainer",
+                "assigned_trainers",
+                "training");
+
+        assertEquals(tables, Set.copyOf(databaseHealthRepository.findTableNames()));
     }
 
     @Test

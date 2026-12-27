@@ -1,30 +1,32 @@
 package gym.dto.response;
 
-import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.description.ResponseDescriptions;
+import gym.configuration.openapi.description.SchemaExamples;
+import gym.configuration.openapi.description.SharedDescriptions;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDate;
 import java.util.List;
 
 public record Trainee(
-        @Schema(description = ApiDescriptions.RETURNED_TRAINEE_ID, example = "1")
+        @Schema(description = "Trainee id.", example = "1")
         long id,
 
-        @Schema(description = ApiDescriptions.RETURNED_USERNAME, example = "John_Smith")
+        @Schema(description = ResponseDescriptions.USERNAME, example = "John_Smith")
         String username,
 
-        @Schema(description = ApiDescriptions.RETURNED_FIRST_NAME, example = "John")
+        @Schema(description = ResponseDescriptions.FIRST_NAME, example = "John")
         String firstName,
 
-        @Schema(description = ApiDescriptions.RETURNED_LAST_NAME, example = "Smith")
+        @Schema(description = ResponseDescriptions.LAST_NAME, example = "Smith")
         String lastName,
 
-        @Schema(description = ApiDescriptions.BIRTH_DATE, example = "1990-05-17")
+        @Schema(description = SharedDescriptions.BIRTH_DATE, example = "1990-05-17")
         LocalDate dateOfBirth,
 
-        @Schema(description = ApiDescriptions.RETURNED_ADDRESS, example = "12 Oak St")
+        @Schema(description = "User's residential address. Null when not provided.", example = "12 Oak St")
         String address,
 
-        @Schema(description = ApiDescriptions.ASSIGNED_TRAINERS, example = ApiDescriptions.TRAINERS_EXAMPLE)
+        @Schema(description = "Null when the trainee is part of another response.", example = SchemaExamples.TRAINERS)
         List<Trainer> trainers) {
 }
