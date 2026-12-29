@@ -1,5 +1,6 @@
 package gym.controller.util;
 
+import gym.dto.request.AddTraining;
 import gym.dto.request.CreateTrainee;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
@@ -121,6 +122,16 @@ public final class ControllerITUtil {
 
     public static Trainers buildTrainers(Trainer... trainers){
         return new Trainers(Arrays.stream(trainers).toList());
+    }
+
+    public static AddTraining buildTrainingRequest(long traineeId, long trainerId) {
+        return new AddTraining(
+                traineeId,
+                trainerId,
+                "Die trying",
+                LocalDateTime.now().plusDays(1),
+                60
+        );
     }
 
 
