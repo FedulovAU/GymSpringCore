@@ -3,6 +3,40 @@
 A gym management application on Spring Boot and Hibernate: trainees, trainers and trainings, stored in
 PostgreSQL. The entity repositories use Spring Data JPA.
 
+It runs as three services: the gym service itself, a Eureka discovery service, and an analytics service that
+keeps monthly training totals per trainer. See [Modules](#modules) and [Training analytics](#training-analytics).
+
+## Modules
+
+Three Spring Boot applications in one repository:
+
+| Module | Port | What it does |
+|---|---|---|
+| the repository root | 8080 | the gym service: trainees, trainers, trainings, authentication |
+| `discovery-service/` | 8761 | Eureka service registry |
+| `analytics-service/` | 8081 | monthly training totals per trainer, kept in memory |
+
+The gym service keeps its sources at the repository root, where they have always been, so its history and its
+diffs stay readable. `pom.xml` is therefore the gym service's own pom and not an aggregator, because Maven
+refuses `<modules>` on a `jar` project. The aggregator lives in `all.xml` instead and names the three poms:
+
+```xml
+<modules>
+    <module>pom.xml</module>
+    <module>discovery-service</module>
+    <module>analytics-service</module>
+</modules>
+```
+
+An aggregator in a file other than `pom.xml`, whose module list names a pom file, is unusual but valid, and it
+is what lets the gym sources stay in place. Build everything with `-f all.xml`; a plain `mvn` command still
+builds only the gym service, exactly as before. In IntelliJ, add `all.xml` through
+**Maven -> + -> Add Maven Project** to see all three modules at once.
+
+The three services share no common module. Token validation, the trace id filter, the REST call log and the
+problem-detail handler are duplicated in the analytics service on purpose, so that neither service depends on
+the other's release.
+
 ## Requirements
 
 - JDK 27
@@ -13,16 +47,15 @@ Run all commands from the project root folder.
 
 ## Launch
 
-The application is packaged as an executable jar with embedded Tomcat and runs in Docker, next to
-the database.
+Each service is packaged as an executable jar with embedded Tomcat and runs in Docker, next to the database.
 
-1. Build the jar:
+1. Build the three jars:
 
    ```bash
-   mvn package
+   mvn -f all.xml package
    ```
 
-2. Build the application image with the jar, then start the database and the application:
+2. Build the service images, then start the database and the three services:
 
    ```bash
    docker compose up -d --build --wait
@@ -71,6 +104,63 @@ profile and compares its user with the token's user.
 
 A token with the wrong role gets `403` with the problem type `access-denied`. A token of another user gets `403` with
 the problem type `not-profile-owner`.
+
+## Training analytics
+
+The analytics service accumulates, per trainer, the total training minutes of every month. It never returns
+them: there is no read endpoint, by design.
+
+The gym service reports two things:
+
+- `POST /trainings` succeeded: one `ADD` entry, to `POST /training-summaries`.
+- `DELETE /trainees` succeeded: one `DELETE` entry per training the cascade removed, sent together to
+  `POST /training-summaries/batch`. A trainee with no trainings reports nothing.
+
+### When the call happens
+
+The report is published as an application event inside the gym transaction and handled after that transaction
+commits (`@TransactionalEventListener(phase = AFTER_COMMIT)`), on a task executor (`@Async`). So:
+
+- the analytics service is never called for a transaction that rolled back;
+- a failed call never rolls the gym transaction back and never becomes a 5xx for the gym's caller. The circuit
+  breaker's fallback logs it as `AnalyticsUnavailableException`, by which time the request has already returned.
+
+Because the call runs on a pool thread, everything request-scoped that it needs is captured into the event while
+the transaction is still open: the trace id from the request attribute that `TraceIdFilter` sets, and the
+access token from the authenticated principal (`@AuthenticationPrincipal Jwt`, whose `getTokenValue()` the
+controller passes down). The listener puts the trace id back into the MDC of its own thread, so a single
+`[traceId]` covers both services.
+
+### Discovery and the circuit breaker
+
+The client is a declarative HTTP interface, `AnalyticsClient`, with `@HttpExchange` and `@PostExchange`,
+registered through `@ImportHttpServices`. Its base URL is `lb://analytics-service`: the `lb` scheme makes
+`LoadBalancerRestClientHttpServiceGroupConfigurer` resolve the host with Spring Cloud LoadBalancer against
+Eureka.
+
+The circuit breaker is Spring Cloud CircuitBreaker over Resilience4J, configured as the `analytics` instance
+under `resilience4j.circuitbreaker.instances`. Timeouts come from the client group itself
+(`spring.http.serviceclient.analytics.read-timeout`) rather than from a Resilience4J time limiter, and
+`spring.cloud.circuitbreaker.resilience4j.disable-thread-pool` is `true`, so the call stays on the thread that
+holds the trace id instead of hopping to the breaker's own pool.
+
+### Authentication
+
+The analytics service validates the token the gym service forwards, with the same secret and the same
+algorithm. It issues no tokens and has no login. Both `TRAINEE` and `TRAINER` are accepted, because the gym
+service forwards whichever token its own caller sent: a trainer's for `POST /trainings`, a trainee's for
+`DELETE /trainees`.
+
+It cannot see revocation. `authentication_state` lives in the gym database, and the analytics service has no
+access to it, so a token revoked by a logout, a password change, a deactivation or a deletion keeps working
+there until it expires.
+
+### Storage
+
+`TrainerSummaryStorage` is a `ConcurrentHashMap` keyed by trainer username, holding `Year -> Month ->
+AtomicLong` of minutes. `TrainerSummaryRepository` is a plain class over it. This is not a database:
+everything is lost on restart, and it is meant to be replaced by a document store later. `ADD` adds the
+duration to the month, `DELETE` subtracts it, and a `DELETE` for a trainer with no recorded summary is a `404`.
 
 ## Database
 
@@ -267,18 +357,25 @@ configured in `src/main/resources/logback-spring.xml`.
 
 ## Build
 
-Compile, run the tests and package the executable jar:
+Compile, run the tests and package all three executable jars:
+
+```bash
+mvn -f all.xml package
+```
+
+The jars are written to `target/gym.jar`, `discovery-service/target/discovery.jar` and
+`analytics-service/target/analytics.jar`. Each contains all its dependencies and embedded Tomcat.
+
+Build only the gym service, as before:
 
 ```bash
 mvn package
 ```
 
-The jar is written to `target/gym.jar`. It contains all dependencies and embedded Tomcat.
-
 Build without running the tests:
 
 ```bash
-mvn package -DskipTests
+mvn -f all.xml package -DskipTests
 ```
 
 ## Tests
@@ -288,13 +385,22 @@ The controller tests start the whole application with mocked repositories, so th
 database. The repository tests need a running Docker, but not `docker compose`: Testcontainers starts temporary
 `postgres:19` containers with the schema from `db/01_schema.sql` and removes them after the run.
 
-Run the unit tests:
+The analytics service has no database, so none of its tests need Docker. The discovery service has no tests of
+its own.
+
+Run the unit tests of every service:
 
 ```bash
-mvn test
+mvn -f all.xml test
 ```
 
-Run the unit and integration tests:
+Run the unit and integration tests of every service:
+
+```bash
+mvn -f all.xml verify
+```
+
+Run only the gym service's tests, as before:
 
 ```bash
 mvn verify

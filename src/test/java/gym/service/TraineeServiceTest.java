@@ -2,6 +2,7 @@ package gym.service;
 
 import gym.data.TraineeEntity;
 import gym.data.TrainerEntity;
+import gym.data.TrainingEntity;
 import gym.data.TrainingTypeEntity;
 import gym.data.UserEntity;
 import gym.dto.request.ChangePassword;
@@ -10,6 +11,7 @@ import gym.dto.request.UpdateAssignedTrainers;
 import gym.dto.request.UpdateTrainee;
 import gym.dto.response.Trainee;
 import gym.dto.response.Trainer;
+import gym.client.enums.ActionType;
 import gym.enums.TrainingType;
 import gym.enums.Role;
 import gym.monitoring.GymMetrics;
@@ -17,18 +19,21 @@ import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.UserIdView;
 import gym.repository.UserRepository;
+import gym.service.event.TrainingsDeletedEvent;
 import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.IncorrectCurrentPasswordException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
 import gym.service.helper.UsernameGenerator.UsernameGenerationResult;
+import gym.service.mapper.AnalyticsEventMapper;
 import gym.service.mapper.GymMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.LocalDate;
@@ -63,6 +68,8 @@ class TraineeServiceTest {
     private static final String PASSWORD_HASH = "{bcrypt}old";
     private static final String NEW_PASSWORD = "newPassword1!";
     private static final String NEW_PASSWORD_HASH = "{bcrypt}new";
+    private static final String TOKEN = "access-token";
+    private static final String TRACE_ID = "11111111-2222-3333-4444-555555555555";
 
     @Mock
     private TraineeRepository traineeRepository;
@@ -79,6 +86,8 @@ class TraineeServiceTest {
     @Mock
     private GymMetrics gymMetrics;
     @Mock
+    private ApplicationEventPublisher eventPublisher;
+    @Mock
     private TraineeService service;
 
     @BeforeEach
@@ -91,7 +100,9 @@ class TraineeServiceTest {
                 usernameGenerator,
                 passwordGenerator,
                 new GymMapper(),
-                gymMetrics);
+                gymMetrics,
+                new AnalyticsEventMapper(),
+                eventPublisher);
     }
 
     private static UserEntity user() {
@@ -135,6 +146,14 @@ class TraineeServiceTest {
         trainer.setUser(user);
         trainer.setSpecialization(specialization);
         return trainer;
+    }
+
+    private static TrainingEntity training(TrainerEntity trainer) {
+        var training = new TrainingEntity();
+        training.setTrainer(trainer);
+        training.setTrainingDate(LocalDate.now().plusWeeks(1).atTime(10, 0));
+        training.setTrainingDurationMinutes(60);
+        return training;
     }
 
     @Test
@@ -393,20 +412,38 @@ class TraineeServiceTest {
         TraineeEntity trainee = trainee();
         when(traineeRepository.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
 
-        service.deleteProfile(USER_ID, USERNAME);
+        service.deleteProfile(TOKEN, TRACE_ID, USER_ID, USERNAME);
 
         var inOrder = inOrder(userRepository, traineeRepository);
         inOrder.verify(userRepository).findLockedById(USER_ID);
         inOrder.verify(traineeRepository).findByUsername(USERNAME);
         verify(traineeRepository).delete(trainee);
         verify(authenticationService).deleteState(USER_ID);
+        verifyNoInteractions(eventPublisher);
+    }
+
+    @Test
+    void deleteProfile_withTrainings_publishesDeleteEvents() {
+        var trainerUsername = "Anna_Lee";
+        TraineeEntity trainee = trainee();
+        trainee.getTrainings().add(training(trainer(2L, trainerUsername)));
+        when(traineeRepository.findByUsername(USERNAME)).thenReturn(Optional.of(trainee));
+
+        service.deleteProfile(TOKEN, TRACE_ID, USER_ID, USERNAME);
+
+        verify(traineeRepository).delete(trainee);
+        verify(eventPublisher).publishEvent(argThat((TrainingsDeletedEvent event) ->
+                event.accessToken().equals(TOKEN)
+                        && event.trainings().trainings().size() == 1
+                        && event.trainings().trainings().getFirst().actionType() == ActionType.DELETE
+                        && event.trainings().trainings().getFirst().trainerUsername().equals(trainerUsername)));
     }
 
     @Test
     void deleteProfile_missing_throwsAndDeletesNothing() {
         when(traineeRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
 
-        assertThrows(ProfileNotFoundException.class, () -> service.deleteProfile(USER_ID, USERNAME));
+        assertThrows(ProfileNotFoundException.class, () -> service.deleteProfile(TOKEN, TRACE_ID, USER_ID, USERNAME));
 
         verify(userRepository).findLockedById(USER_ID);
         verify(traineeRepository, never()).delete(any());

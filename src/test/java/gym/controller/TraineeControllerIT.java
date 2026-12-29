@@ -1,5 +1,6 @@
 package gym.controller;
 
+import gym.configuration.filters.TraceIdFilter;
 import gym.controller.util.ControllerITUtil;
 import gym.dto.request.*;
 import gym.dto.response.Trainee;
@@ -182,15 +183,17 @@ public class TraineeControllerIT {
     void delete_existingTrainee_returnsNoContent() {
         var userId = 1L;
         var username = "John_Smith";
+        var traceId = "11111111-2222-3333-4444-555555555555";
 
         var request = mockMvc.method(HttpMethod.DELETE)
                 .uri("/trainees?username=" + username)
+                .header(TraceIdFilter.TRACE_ID_HEADER, traceId)
                 .with(ControllerITUtil.authenticatedTrainee(userId));
 
         assertThat(request).hasStatus(HttpStatus.NO_CONTENT);
 
         verify(traineeAuthChecks).checkOwnerByUsername(username, userId);
-        verify(traineeService).deleteProfile(userId, username);
+        verify(traineeService).deleteProfile(anyString(), eq(traceId), eq(userId), eq(username));
     }
 
     @Test

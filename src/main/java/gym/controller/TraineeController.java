@@ -1,5 +1,6 @@
 package gym.controller;
 
+import gym.configuration.filters.TraceId;
 import gym.configuration.openapi.description.ErrorDescriptions;
 import gym.configuration.openapi.description.OperationDescriptions;
 import gym.dto.request.ChangePassword;
@@ -25,6 +26,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -161,9 +164,13 @@ public class TraineeController {
     @PreAuthorize("hasRole('TRAINEE')")
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void delete(@CurrentUserId long userId, @RequestParam String username) {
+    public void delete(
+            @AuthenticationPrincipal Jwt jwt,
+            @TraceId String traceId,
+            @CurrentUserId long userId,
+            @RequestParam String username) {
         traineeAuthChecks.checkOwnerByUsername(username, userId);
-        traineeService.deleteProfile(userId, username);
+        traineeService.deleteProfile(jwt.getTokenValue(), traceId, userId, username);
     }
 
     @Operation(summary = "Change a trainee password",

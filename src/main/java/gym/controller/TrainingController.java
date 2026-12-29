@@ -1,5 +1,6 @@
 package gym.controller;
 
+import gym.configuration.filters.TraceId;
 import gym.configuration.openapi.description.ErrorDescriptions;
 import gym.configuration.openapi.description.OperationDescriptions;
 import gym.dto.request.AddTraining;
@@ -15,6 +16,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -62,8 +65,11 @@ public class TrainingController {
     @PreAuthorize("hasRole('TRAINER')")
     @PostMapping
     @ResponseStatus(HttpStatus.OK)
-    public void add(@Valid @RequestBody AddTraining request) {
-        trainingService.addTraining(request);
+    public void add(
+            @AuthenticationPrincipal Jwt jwt,
+            @TraceId String traceId,
+            @Valid @RequestBody AddTraining request) {
+        trainingService.addTraining(jwt.getTokenValue(), traceId, request);
     }
 
     @Operation(summary = "List training types",
