@@ -1,6 +1,7 @@
 package gym.controller;
 
 import gym.controller.util.ControllerITUtil;
+import gym.controller.util.RawRequestBodyUtil;
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainer;
 import gym.dto.request.TrainerTrainingsFilter;
@@ -29,6 +30,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -165,7 +167,7 @@ public class TrainerControllerIT {
     }
 
     @ParameterizedTest
-    @MethodSource("gym.controller.util.RawRequestBodyUtil#buildInvalidUpdateTrainerRequests")
+    @MethodSource("buildInvalidUpdateTrainerRequests")
     void update_invalidRequest_badRequestError(String rawInvalidRequest) {
         var request = mockMvc.method(HttpMethod.PUT)
                 .uri("/trainers/20")
@@ -321,7 +323,7 @@ public class TrainerControllerIT {
     }
 
     @ParameterizedTest
-    @MethodSource("gym.controller.util.RawRequestBodyUtil#buildInvalidTrainerTrainingFilters")
+    @MethodSource("buildInvalidTrainerTrainingFilters")
     void getTrainings_invalidFilter_badRequestError(String rawInvalidFilter) {
         var request = mockMvc.method(HttpMethod.POST)
                 .uri("/trainers/trainings")
@@ -331,5 +333,13 @@ public class TrainerControllerIT {
 
         assertThat(request).hasStatus(HttpStatus.BAD_REQUEST);
         verifyNoInteractions(trainingService);
+    }
+
+    private static List<String> buildInvalidTrainerTrainingFilters() {
+        return RawRequestBodyUtil.buildInvalidTrainerTrainingFilters();
+    }
+
+    private static List<String> buildInvalidUpdateTrainerRequests() {
+        return RawRequestBodyUtil.buildInvalidUpdateTrainerRequests();
     }
 }

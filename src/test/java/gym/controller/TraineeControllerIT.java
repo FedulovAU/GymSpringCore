@@ -2,6 +2,7 @@ package gym.controller;
 
 import gym.configuration.filters.TraceIdFilter;
 import gym.controller.util.ControllerITUtil;
+import gym.controller.util.RawRequestBodyUtil;
 import gym.dto.request.*;
 import gym.dto.response.Trainee;
 import gym.dto.response.Trainings;
@@ -26,6 +27,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.json.JsonMapper;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -162,7 +164,7 @@ public class TraineeControllerIT {
     }
 
     @ParameterizedTest
-    @MethodSource("gym.controller.util.RawRequestBodyUtil#buildInvalidUpdateTraineeRequests")
+    @MethodSource("buildInvalidUpdateTraineeRequests")
     void update_invalidRequest_badRequestError(String rawInvalidRequest) {
         var userId = 1L;
         var traineeId = 10L;
@@ -381,7 +383,7 @@ public class TraineeControllerIT {
     }
 
     @ParameterizedTest
-    @MethodSource("gym.controller.util.RawRequestBodyUtil#buildInvalidTraineeTrainingFilters")
+    @MethodSource("buildInvalidTraineeTrainingFilters")
     void getTrainings_invalidFilter_badRequestError(String rawInvalidFilter) {
         var userId = 1L;
 
@@ -393,5 +395,13 @@ public class TraineeControllerIT {
 
         assertThat(request).hasStatus(HttpStatus.BAD_REQUEST);
         verifyNoInteractions(trainingService);
+    }
+
+    private static List<String> buildInvalidTraineeTrainingFilters() {
+        return RawRequestBodyUtil.buildInvalidTraineeTrainingFilters();
+    }
+
+    private static List<String> buildInvalidUpdateTraineeRequests() {
+        return RawRequestBodyUtil.buildInvalidUpdateTraineeRequests();
     }
 }

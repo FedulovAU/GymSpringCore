@@ -1,5 +1,6 @@
 package gym.controller;
 
+import gym.controller.util.RawRequestBodyUtil;
 import gym.integration.ControllerIT;
 import gym.controller.util.ControllerITUtil;
 import gym.dto.request.Credentials;
@@ -22,6 +23,8 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import tools.jackson.databind.json.JsonMapper;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.*;
@@ -95,7 +98,7 @@ public class AuthenticationControllerIT {
     }
 
     @ParameterizedTest
-    @MethodSource("gym.controller.util.RawRequestBodyUtil#buildInvalidCredentials")
+    @MethodSource("buildInvalidCredentials")
     void login_malformedCredentials_badRequestError(String rawCredentials){
         var request = mockMvc.method(HttpMethod.POST)
                 .uri("/auth/login")
@@ -148,5 +151,9 @@ public class AuthenticationControllerIT {
 
         verify(authenticationStateRepository).existsByUserIdAndTokenVersion(userId, tokenVersion);
         verifyNoInteractions(authenticationService);
+    }
+
+    private static List<String> buildInvalidCredentials(){
+        return RawRequestBodyUtil.buildInvalidCredentials();
     }
 }
