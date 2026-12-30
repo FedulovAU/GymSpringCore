@@ -48,24 +48,25 @@ Run all commands from the project root folder.
 ## Launch
 
 Each service is packaged as an executable jar with embedded Tomcat and runs in Docker, next to the database.
+The jars are built inside the image, so Maven is not needed on the host to launch the application.
 
-1. Build the three jars:
-
-   ```bash
-   mvn -f all.xml package
-   ```
-
-2. Build the service images, then start the database and the three services:
+1. Build the three jars and the images, then start the database and the three services:
 
    ```bash
    docker compose up -d --build --wait
    ```
 
-3. Stop everything when you are done:
+2. Stop everything when you are done:
 
    ```bash
    docker compose down
    ```
+
+All three images come from the single `docker/Dockerfile`. Its first stage runs `mvn -f all.xml -DskipTests
+package` on a `maven:3-eclipse-temurin-27` image; the three runtime stages, selected by `target:` in
+`compose.yaml`, each copy one jar onto a `eclipse-temurin:27-jre` image. The stage is shared, so Maven runs once
+per `--build`, and the local Maven repository is kept in a BuildKit cache mount, so later builds don't download
+the dependencies again.
 
 ## REST API
 
@@ -192,10 +193,11 @@ user, password and JWT secret, not the values from `.env`. If you change the `DB
 `JWT_SECRET` signs the access tokens and must be at least 32 characters long. Without a profile it has no default:
 the application does not start without it. The value in `.env` is in the repository, so use it only for local development.
 
-To run the application outside Docker, start only the database and run the jar on the host with the `local`
-profile:
+To run the application outside Docker, build the jar on the host, start only the database and run the jar with
+the `local` profile:
 
 ```bash
+mvn package
 docker compose up -d --wait postgres
 java -jar target/gym.jar --spring.profiles.active=local
 ```
@@ -356,6 +358,9 @@ configured in `src/main/resources/logback-spring.xml`.
 `compose.yaml` mounts the project's `logs/` folder as the application's `logs/` folder.
 
 ## Build
+
+`docker compose up --build` builds the jars itself, so these commands are for running the tests or the jars on
+the host.
 
 Compile, run the tests and package all three executable jars:
 

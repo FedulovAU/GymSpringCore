@@ -1,8 +1,9 @@
 services:
   discovery:
     build:
-      context: ./discovery-service
+      context: .
       dockerfile: docker/Dockerfile
+      target: discovery
     container_name: gym-discovery
     environment:
       DISCOVERY_HOST: discovery
@@ -11,8 +12,9 @@ services:
 
   analytics:
     build:
-      context: ./analytics-service
+      context: .
       dockerfile: docker/Dockerfile
+      target: analytics
     container_name: gym-analytics
     depends_on:
       - discovery
@@ -45,7 +47,8 @@ services:
   app:
     build:
       context: .
-      dockerfile: docker/app/Dockerfile
+      dockerfile: docker/Dockerfile
+      target: gym
     container_name: gym-app
     depends_on:
       postgres:
