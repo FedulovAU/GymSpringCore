@@ -52,4 +52,15 @@ class TrainerSummaryRepositoryTest {
         assertEquals(1, stored.getDurationMinutes().size());
         assertTrue(repository.findByUsername("Anna_Lee").isPresent());
     }
+
+    @Test
+    void addDurationMinutes_deductionExceedsTheRecordedTotal_truncatesToZero() {
+        var stored = repository.save(summary("Anna_Lee"));
+        repository.addDurationMinutes(stored, Year.of(2030), Month.JANUARY, 60);
+
+        var total = repository.addDurationMinutes(stored, Year.of(2030), Month.JANUARY, -120);
+
+        assertEquals(0, total);
+        assertEquals(0, stored.getDurationMinutes().get(Year.of(2030)).get(Month.JANUARY).get());
+    }
 }

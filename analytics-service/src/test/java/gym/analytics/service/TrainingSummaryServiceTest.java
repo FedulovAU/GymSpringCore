@@ -5,7 +5,6 @@ import gym.analytics.dto.request.TrainingEvent;
 import gym.analytics.dto.request.TrainingEvents;
 import gym.analytics.enums.ActionType;
 import gym.analytics.repository.TrainerSummaryRepository;
-import gym.analytics.service.exception.SummaryNotFoundException;
 import gym.analytics.service.mapper.TrainingSummaryMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -19,7 +18,6 @@ import java.time.Year;
 import java.util.List;
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.AdditionalAnswers.returnsFirstArg;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
@@ -83,11 +81,10 @@ class TrainingSummaryServiceTest {
     }
 
     @Test
-    void recordTraining_deleteActionForUnknownTrainer_throwsAndRecordsNothing() {
+    void recordTraining_deleteActionForUnknownTrainer_recordsNothing() {
         when(trainerSummaryRepository.findByUsername(USERNAME)).thenReturn(Optional.empty());
-        var event = event(ActionType.DELETE);
 
-        assertThrows(SummaryNotFoundException.class, () -> service.recordTraining(event));
+        service.recordTraining(event(ActionType.DELETE));
 
         verify(trainerSummaryRepository).findByUsername(USERNAME);
         verify(trainerSummaryRepository, never()).save(any());

@@ -117,34 +117,6 @@ The gym service reports two things:
 - `DELETE /trainees` succeeded: one `DELETE` entry per training the cascade removed, sent together to
   `POST /training-summaries/batch`. A trainee with no trainings reports nothing.
 
-### When the call happens
-
-The report is published as an application event inside the gym transaction and handled after that transaction
-commits (`@TransactionalEventListener(phase = AFTER_COMMIT)`), on a task executor (`@Async`). So:
-
-- the analytics service is never called for a transaction that rolled back;
-- a failed call never rolls the gym transaction back and never becomes a 5xx for the gym's caller. The circuit
-  breaker's fallback logs it as `AnalyticsUnavailableException`, by which time the request has already returned.
-
-Because the call runs on a pool thread, everything request-scoped that it needs is captured into the event while
-the transaction is still open: the trace id from the request attribute that `TraceIdFilter` sets, and the
-access token from the authenticated principal (`@AuthenticationPrincipal Jwt`, whose `getTokenValue()` the
-controller passes down). The listener puts the trace id back into the MDC of its own thread, so a single
-`[traceId]` covers both services.
-
-### Discovery and the circuit breaker
-
-The client is a declarative HTTP interface, `AnalyticsClient`, with `@HttpExchange` and `@PostExchange`,
-registered through `@ImportHttpServices`. Its base URL is `lb://analytics-service`: the `lb` scheme makes
-`LoadBalancerRestClientHttpServiceGroupConfigurer` resolve the host with Spring Cloud LoadBalancer against
-Eureka.
-
-The circuit breaker is Spring Cloud CircuitBreaker over Resilience4J, configured as the `analytics` instance
-under `resilience4j.circuitbreaker.instances`. Timeouts come from the client group itself
-(`spring.http.serviceclient.analytics.read-timeout`) rather than from a Resilience4J time limiter, and
-`spring.cloud.circuitbreaker.resilience4j.disable-thread-pool` is `true`, so the call stays on the thread that
-holds the trace id instead of hopping to the breaker's own pool.
-
 ### Authentication
 
 The analytics service validates the token the gym service forwards, with the same secret and the same
@@ -155,13 +127,6 @@ service forwards whichever token its own caller sent: a trainer's for `POST /tra
 It cannot see revocation. `authentication_state` lives in the gym database, and the analytics service has no
 access to it, so a token revoked by a logout, a password change, a deactivation or a deletion keeps working
 there until it expires.
-
-### Storage
-
-`TrainerSummaryStorage` is a `ConcurrentHashMap` keyed by trainer username, holding `Year -> Month ->
-AtomicLong` of minutes. `TrainerSummaryRepository` is a plain class over it. This is not a database:
-everything is lost on restart, and it is meant to be replaced by a document store later. `ADD` adds the
-duration to the month, `DELETE` subtracts it, and a `DELETE` for a trainer with no recorded summary is a `404`.
 
 ## Database
 

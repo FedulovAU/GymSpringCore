@@ -3,7 +3,6 @@ package gym.analytics.controller;
 import gym.analytics.configuration.ProblemDetailConfigurationProperties;
 import gym.analytics.configuration.filters.TraceIdFilter;
 import gym.analytics.service.exception.AuthenticationRequiredException;
-import gym.analytics.service.exception.SummaryNotFoundException;
 import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -44,12 +43,6 @@ public class AnalyticsExceptionHandler extends ResponseEntityExceptionHandler {
     public ProblemDetail handleAccessDenied(AccessDeniedException exception, WebRequest request) {
         var status = HttpStatus.FORBIDDEN;
         return problem(status, "access-denied", "Access Denied", exception.getMessage(), request);
-    }
-
-    @ExceptionHandler(SummaryNotFoundException.class)
-    public ProblemDetail handleSummaryNotFound(SummaryNotFoundException exception, WebRequest request) {
-        var status = HttpStatus.NOT_FOUND;
-        return problem(status, "summary-not-found", "Summary Not Found", exception.getMessage(), request);
     }
 
     @Override

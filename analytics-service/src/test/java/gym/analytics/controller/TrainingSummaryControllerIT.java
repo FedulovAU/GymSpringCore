@@ -7,7 +7,6 @@ import gym.analytics.dto.request.TrainingEvents;
 import gym.analytics.enums.ActionType;
 import gym.analytics.integration.ControllerIT;
 import gym.analytics.service.TrainingSummaryService;
-import gym.analytics.service.exception.SummaryNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -23,7 +22,6 @@ import tools.jackson.databind.json.JsonMapper;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -77,23 +75,6 @@ class TrainingSummaryControllerIT {
         var captor = ArgumentCaptor.forClass(TrainingEvents.class);
         verify(trainingSummaryService).recordTrainings(captor.capture());
         assertThat(captor.getValue()).isEqualTo(trainingEvents);
-    }
-
-    @Test
-    void record_deleteForUnknownTrainer_returnsNotFound() {
-        var trainingEvent = ControllerITUtil.buildTrainingEvent(ActionType.DELETE);
-        doThrow(new SummaryNotFoundException("No summary is recorded for the trainer."))
-                .when(trainingSummaryService).recordTraining(trainingEvent);
-
-        var request = mockMvc.method(HttpMethod.POST)
-                .uri("/training-summaries")
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(jsonMapper.writeValueAsString(trainingEvent))
-                .with(ControllerITUtil.authenticatedTrainer(1L));
-
-        assertThat(request).hasStatus(HttpStatus.NOT_FOUND);
-
-        verify(trainingSummaryService).recordTraining(trainingEvent);
     }
 
     @Test

@@ -4,7 +4,6 @@ import gym.analytics.dto.request.TrainingEvent;
 import gym.analytics.dto.request.TrainingEvents;
 import gym.analytics.enums.ActionType;
 import gym.analytics.repository.TrainerSummaryRepository;
-import gym.analytics.service.exception.SummaryNotFoundException;
 import gym.analytics.service.mapper.TrainingSummaryMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -38,7 +37,9 @@ public class TrainingSummaryService {
     private void applyEvent(TrainingEvent event) {
         if (event.actionType() == ActionType.DELETE
                 && trainerSummaryRepository.findByUsername(event.trainerUsername()).isEmpty()) {
-            throw new SummaryNotFoundException("No summary is recorded for the trainer.");
+            log.warn("No summary is recorded for the trainer, nothing to deduct, trainingDate={}.",
+                    event.trainingDate());
+            return;
         }
 
         var summary = trainerSummaryRepository.save(trainingSummaryMapper.toTrainerSummaryEntity(event));

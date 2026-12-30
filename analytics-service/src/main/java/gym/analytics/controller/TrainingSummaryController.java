@@ -48,11 +48,6 @@ public class TrainingSummaryController {
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "404",
-            description = ErrorDescriptions.SUMMARY_NOT_FOUND,
-            content = @Content(
-                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class)))
     @PreAuthorize("hasAnyRole('TRAINEE', 'TRAINER')")
     @PostMapping
     @ResponseStatus(HttpStatus.OK)
@@ -74,11 +69,6 @@ public class TrainingSummaryController {
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
             description = ErrorDescriptions.FORBIDDEN_ROLE,
-            content = @Content(
-                mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
-                schema = @Schema(implementation = ProblemDetail.class)))
-    @ApiResponse(responseCode = "404",
-            description = ErrorDescriptions.SUMMARY_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
