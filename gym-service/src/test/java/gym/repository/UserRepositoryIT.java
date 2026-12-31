@@ -3,6 +3,7 @@ package gym.repository;
 import gym.data.UserEntity;
 import gym.enums.Role;
 import gym.integration.RepositoryIT;
+import gym.repository.util.RepositoryITUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -11,12 +12,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import static gym.repository.RepositoryITPreconditionsUtil.TRAINEE_JOHN_SMITH_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.UNKNOWN_ID;
-import static gym.repository.RepositoryITPreconditionsUtil.UNKNOWN_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.userJohnSmith;
-import static gym.repository.RepositoryITPreconditionsUtil.userJohnSmithWithSuffix;
-import static gym.repository.RepositoryITPreconditionsUtil.userKateGreen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -40,16 +35,17 @@ class UserRepositoryIT {
 
     @Test
     void save_duplicateUsername_throws() {
-        persist(userJohnSmith());
+        persist(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE));
 
-        assertThrows(DataIntegrityViolationException.class, () -> userRepository.saveAndFlush(userJohnSmith()));
+        assertThrows(DataIntegrityViolationException.class,
+                () -> userRepository.saveAndFlush(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE)));
     }
 
     @Test
     void findByUsername_existingUser_returnsUser() {
-        var id = persist(userJohnSmith());
+        var id = persist(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE));
 
-        var found = userRepository.findByUsername(TRAINEE_JOHN_SMITH_USERNAME).orElseThrow();
+        var found = userRepository.findByUsername("John_Smith").orElseThrow();
 
         assertEquals(id, found.getId());
         assertEquals("John", found.getFirstName());
@@ -60,46 +56,45 @@ class UserRepositoryIT {
 
     @Test
     void findByUsername_unknownUsername_returnsEmpty() {
-        persist(userJohnSmith());
+        persist(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE));
 
-        assertTrue(userRepository.findByUsername(UNKNOWN_USERNAME).isEmpty());
+        assertTrue(userRepository.findByUsername("Leo_Stone").isEmpty());
     }
 
     @Test
     void findFirstByBaseUsername_severalSuffixes_returnsHighestSuffix() {
-        persist(userJohnSmithWithSuffix(2));
-        persist(userJohnSmithWithSuffix(10));
-        persist(userJohnSmith());
+        persist(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE, 2));
+        persist(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE, 10));
+        persist(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE));
 
-        var found = userRepository.findFirstByBaseUsernameOrderByUsernameSuffixDesc(TRAINEE_JOHN_SMITH_USERNAME)
-                .orElseThrow();
+        var found = userRepository.findFirstByBaseUsernameOrderByUsernameSuffixDesc("John_Smith").orElseThrow();
 
         assertEquals(10, found.getUsernameSuffix());
     }
 
     @Test
     void findFirstByBaseUsername_unknownBaseUsername_returnsEmpty() {
-        persist(userJohnSmith());
+        persist(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE));
 
-        assertTrue(userRepository.findFirstByBaseUsernameOrderByUsernameSuffixDesc(UNKNOWN_USERNAME).isEmpty());
+        assertTrue(userRepository.findFirstByBaseUsernameOrderByUsernameSuffixDesc("Leo_Stone").isEmpty());
     }
 
     @Test
     void findLockedById_existingUser_returnsLockedUser() {
-        var id = persist(userJohnSmith());
-        var userKateGreenId = persist(userKateGreen());
+        var id = persist(RepositoryITUtil.buildUserEntity("John_Smith", Role.TRAINEE));
+        var kateGreenId = persist(RepositoryITUtil.buildUserEntity("Kate_Green", Role.TRAINEE));
         commitAndStartNewTransaction();
 
         var locked = userRepository.findLockedById(id).orElseThrow();
 
         assertEquals(id, locked.getId());
         assertTrue(isLockedForOthers(locked.getId()));
-        assertFalse(isLockedForOthers(userKateGreenId));
+        assertFalse(isLockedForOthers(kateGreenId));
     }
 
     @Test
     void findLockedById_unknownId_returnsEmpty() {
-        assertTrue(userRepository.findLockedById(UNKNOWN_ID).isEmpty());
+        assertTrue(userRepository.findLockedById(999L).isEmpty());
     }
 
     private Long persist(UserEntity user) {

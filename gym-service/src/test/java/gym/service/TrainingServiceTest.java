@@ -5,6 +5,7 @@ import gym.data.TrainerEntity;
 import gym.data.TrainingEntity;
 import gym.data.TrainingTypeEntity;
 import gym.data.UserEntity;
+import gym.client.enums.ActionType;
 import gym.enums.TrainingType;
 import gym.dto.request.AddTraining;
 import gym.dto.request.TraineeTrainingsFilter;
@@ -22,12 +23,15 @@ import gym.repository.TrainingTypeRepository;
 import gym.repository.UserRepository;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
+import gym.service.event.TrainingAddedEvent;
+import gym.service.mapper.AnalyticsEventMapper;
 import gym.service.mapper.GymMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -59,6 +63,8 @@ class TrainingServiceTest {
     private static final String TRAINER = "Anna_Lee";
     private static final LocalDateTime START = LocalDate.now().plusWeeks(1).atTime(10, 0);
     private static final int ONE_HOUR = 60;
+    private static final String TOKEN = "access-token";
+    private static final String TRACE_ID = "11111111-2222-3333-4444-555555555555";
     private static final LocalDateTime END = START.plusMinutes(ONE_HOUR);
 
     @Mock
@@ -71,6 +77,8 @@ class TrainingServiceTest {
     private TrainingTypeRepository trainingTypeRepository;
     @Mock
     private UserRepository userRepository;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
 
     @Mock
     private TrainingService service;
@@ -83,7 +91,9 @@ class TrainingServiceTest {
                 trainerRepository,
                 trainingTypeRepository,
                 userRepository,
-                new GymMapper());
+                new GymMapper(),
+                new AnalyticsEventMapper(),
+                eventPublisher);
     }
 
     private static TrainingTypeEntity crossfit() {
@@ -148,7 +158,7 @@ class TrainingServiceTest {
             return training;
         });
 
-        Training result = service.addTraining(request());
+        Training result = service.addTraining(TOKEN, TRACE_ID, request());
 
         var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null, null);
         var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT, null);
@@ -159,6 +169,11 @@ class TrainingServiceTest {
                 && t.getTrainer() == trainer
                 && t.getTrainingType() == trainer.getSpecialization()
                 && t.getTrainingDurationMinutes() == ONE_HOUR));
+        verify(eventPublisher).publishEvent(argThat((TrainingAddedEvent event) ->
+                event.accessToken().equals(TOKEN)
+                        && event.training().trainerUsername().equals(TRAINER)
+                        && event.training().actionType() == ActionType.ADD
+                        && event.training().trainingDurationMinutes() == ONE_HOUR));
         var inOrder = inOrder(
                 userRepository, traineeRepository, trainerRepository, trainingRepository);
         inOrder.verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
@@ -180,7 +195,7 @@ class TrainingServiceTest {
         var overlapping = existingTraining(START.plusMinutes(30), ONE_HOUR);
         when(trainingRepository.findAllByTrainer(trainer)).thenReturn(List.of(overlapping));
 
-        assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(request()));
+        assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TOKEN, TRACE_ID, request()));
 
         verify(trainingRepository, never()).save(any());
         verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
@@ -202,7 +217,7 @@ class TrainingServiceTest {
         when(trainingRepository.findAllByTrainer(trainer)).thenReturn(List.of());
         when(trainingRepository.findAllByTrainee(trainee)).thenReturn(List.of(overlapping));
 
-        assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(request()));
+        assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TOKEN, TRACE_ID, request()));
 
         verify(trainingRepository, never()).save(any());
         verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
@@ -231,7 +246,7 @@ class TrainingServiceTest {
             return training;
         });
 
-        Training result = service.addTraining(request());
+        Training result = service.addTraining(TOKEN, TRACE_ID, request());
 
         var expectedTrainee = new Trainee(TRAINEE_ID, TRAINEE, "Name", "Surname", null, null, null);
         var expectedTrainer = new Trainer(TRAINER_ID, TRAINER, "Name", "Surname", TrainingType.CROSSFIT, null);
@@ -255,7 +270,7 @@ class TrainingServiceTest {
         stubTrainee(true);
         TrainerEntity trainer = stubTrainer(true);
 
-        assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(request()));
+        assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TOKEN, TRACE_ID, request()));
 
         verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
         verify(userRepository).findLockedById(TRAINER_USER_ID);
@@ -272,7 +287,7 @@ class TrainingServiceTest {
         stubTrainee(true);
         TrainerEntity trainer = stubTrainer(false);
 
-        assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(request()));
+        assertThrows(CannotScheduleTrainingException.class, () -> service.addTraining(TOKEN, TRACE_ID, request()));
 
         verify(trainingRepository, never()).save(any());
         verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
@@ -290,13 +305,13 @@ class TrainingServiceTest {
         when(traineeRepository.findUserIdByTraineeId(TRAINEE_ID)).thenReturn(Optional.empty());
         when(traineeRepository.findById(TRAINEE_ID)).thenReturn(Optional.empty());
 
-        assertThrows(ProfileNotFoundException.class, () -> service.addTraining(request()));
+        assertThrows(ProfileNotFoundException.class, () -> service.addTraining(TOKEN, TRACE_ID, request()));
 
         verify(trainingRepository, never()).save(any());
         verify(trainerRepository).findUserIdByTrainerId(TRAINER_ID);
         verify(traineeRepository).findUserIdByTraineeId(TRAINEE_ID);
         verify(traineeRepository).findById(TRAINEE_ID);
-        verifyNoInteractions(userRepository);
+        verifyNoInteractions(userRepository, eventPublisher);
     }
 
     @Test

@@ -1,27 +1,29 @@
 package gym.dto.response;
 
-import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.description.ResponseDescriptions;
+import gym.configuration.openapi.description.SchemaExamples;
+import gym.configuration.openapi.description.SharedDescriptions;
 import gym.enums.TrainingType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.util.List;
 
 public record Trainer(
-        @Schema(description = ApiDescriptions.RETURNED_TRAINER_ID, example = "2")
+        @Schema(description = "Trainer id.", example = "2")
         long id,
 
-        @Schema(description = ApiDescriptions.RETURNED_USERNAME, example = "Anna_Lee")
+        @Schema(description = ResponseDescriptions.USERNAME, example = "Anna_Lee")
         String username,
 
-        @Schema(description = ApiDescriptions.RETURNED_FIRST_NAME, example = "Anna")
+        @Schema(description = ResponseDescriptions.FIRST_NAME, example = "Anna")
         String firstName,
 
-        @Schema(description = ApiDescriptions.RETURNED_LAST_NAME, example = "Lee")
+        @Schema(description = ResponseDescriptions.LAST_NAME, example = "Lee")
         String lastName,
 
-        @Schema(description = ApiDescriptions.TRAINING_TYPE, example = "CROSSFIT")
+        @Schema(description = SharedDescriptions.TRAINING_TYPE, example = "CROSSFIT")
         TrainingType specialization,
 
-        @Schema(description = ApiDescriptions.ASSIGNED_TRAINEES, example = ApiDescriptions.TRAINEES_EXAMPLE)
+        @Schema(description = "Null when the trainer is part of another response.", example = SchemaExamples.TRAINEES)
         List<Trainee> trainees) {
 }

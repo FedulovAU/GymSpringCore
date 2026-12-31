@@ -11,5 +11,7 @@
 
     <modules>
         <module>gym-service</module>
+        <module>discovery-service</module>
+        <module>analytics-service</module>
     </modules>
 </project>

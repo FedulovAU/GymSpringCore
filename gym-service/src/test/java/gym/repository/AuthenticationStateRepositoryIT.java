@@ -2,6 +2,7 @@ package gym.repository;
 
 import gym.data.AuthenticationStateEntity;
 import gym.integration.RepositoryIT;
+import gym.repository.util.RepositoryITUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -10,10 +11,6 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import static gym.repository.RepositoryITPreconditionsUtil.OTHER_USER_ID;
-import static gym.repository.RepositoryITPreconditionsUtil.TOKEN_VERSION;
-import static gym.repository.RepositoryITPreconditionsUtil.USER_ID;
-import static gym.repository.RepositoryITPreconditionsUtil.authenticationState;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -37,73 +34,87 @@ class AuthenticationStateRepositoryIT {
 
     @Test
     void save_userIdWithoutUser_savesState() {
-        authenticationStateRepository.saveAndFlush(authenticationState(USER_ID));
+        var userId = 10L;
+        var tokenVersion = 4;
+
+        authenticationStateRepository.saveAndFlush(
+                RepositoryITUtil.buildAuthenticationStateEntity(userId, tokenVersion));
         entityManager.clear();
 
-        var found = authenticationStateRepository.findByUserId(USER_ID).orElseThrow();
+        var found = authenticationStateRepository.findByUserId(userId).orElseThrow();
 
-        assertEquals(USER_ID, found.getUserId());
-        assertEquals(TOKEN_VERSION, found.getTokenVersion());
+        assertEquals(userId, found.getUserId());
+        assertEquals(tokenVersion, found.getTokenVersion());
     }
 
     @Test
     void save_duplicateUserId_throws() {
-        persist(authenticationState(USER_ID));
+        var userId = 10L;
+        persist(RepositoryITUtil.buildAuthenticationStateEntity(userId, 4));
 
         assertThrows(DataIntegrityViolationException.class,
-                () -> authenticationStateRepository.saveAndFlush(authenticationState(USER_ID)));
+                () -> authenticationStateRepository.saveAndFlush(
+                        RepositoryITUtil.buildAuthenticationStateEntity(userId, 4)));
     }
 
     @Test
     void findByUserId_unknownUserId_returnsEmpty() {
-        persist(authenticationState(USER_ID));
+        persist(RepositoryITUtil.buildAuthenticationStateEntity(10L, 4));
 
-        assertTrue(authenticationStateRepository.findByUserId(OTHER_USER_ID).isEmpty());
+        assertTrue(authenticationStateRepository.findByUserId(11L).isEmpty());
     }
 
     @Test
     void existsByUserIdAndTokenVersion_sameVersion_returnsTrue() {
-        persist(authenticationState(USER_ID));
+        var userId = 10L;
+        var tokenVersion = 4;
+        persist(RepositoryITUtil.buildAuthenticationStateEntity(userId, tokenVersion));
 
-        assertTrue(authenticationStateRepository.existsByUserIdAndTokenVersion(USER_ID, TOKEN_VERSION));
+        assertTrue(authenticationStateRepository.existsByUserIdAndTokenVersion(userId, tokenVersion));
     }
 
     @Test
     void existsByUserIdAndTokenVersion_otherVersion_returnsFalse() {
-        persist(authenticationState(USER_ID));
+        var userId = 10L;
+        var tokenVersion = 4;
+        persist(RepositoryITUtil.buildAuthenticationStateEntity(userId, tokenVersion));
 
-        assertFalse(authenticationStateRepository.existsByUserIdAndTokenVersion(USER_ID, TOKEN_VERSION + 1));
+        assertFalse(authenticationStateRepository.existsByUserIdAndTokenVersion(userId, tokenVersion + 1));
     }
 
     @Test
     void findLockedByUserId_existingState_returnsLockedState() {
-        persist(authenticationState(USER_ID));
-        persist(authenticationState(OTHER_USER_ID));
+        var userId = 10L;
+        var otherUserId = 11L;
+        persist(RepositoryITUtil.buildAuthenticationStateEntity(userId, 4));
+        persist(RepositoryITUtil.buildAuthenticationStateEntity(otherUserId, 4));
         commitAndStartNewTransaction();
 
-        var locked = authenticationStateRepository.findLockedByUserId(USER_ID).orElseThrow();
+        var locked = authenticationStateRepository.findLockedByUserId(userId).orElseThrow();
 
-        assertEquals(USER_ID, locked.getUserId());
-        assertTrue(isLockedForOthers(USER_ID));
-        assertFalse(isLockedForOthers(OTHER_USER_ID));
+        assertEquals(userId, locked.getUserId());
+        assertTrue(isLockedForOthers(userId));
+        assertFalse(isLockedForOthers(otherUserId));
     }
 
     @Test
     void findLockedByUserId_unknownUserId_returnsEmpty() {
-        assertTrue(authenticationStateRepository.findLockedByUserId(USER_ID).isEmpty());
+        assertTrue(authenticationStateRepository.findLockedByUserId(10L).isEmpty());
     }
 
     @Test
     void deleteByUserId_existingState_deletesOnlyThatState() {
-        persist(authenticationState(USER_ID));
-        persist(authenticationState(OTHER_USER_ID));
+        var userId = 10L;
+        var otherUserId = 11L;
+        persist(RepositoryITUtil.buildAuthenticationStateEntity(userId, 4));
+        persist(RepositoryITUtil.buildAuthenticationStateEntity(otherUserId, 4));
 
-        authenticationStateRepository.deleteByUserId(USER_ID);
+        authenticationStateRepository.deleteByUserId(userId);
         entityManager.flush();
         entityManager.clear();
 
-        assertTrue(authenticationStateRepository.findByUserId(USER_ID).isEmpty());
-        assertTrue(authenticationStateRepository.findByUserId(OTHER_USER_ID).isPresent());
+        assertTrue(authenticationStateRepository.findByUserId(userId).isEmpty());
+        assertTrue(authenticationStateRepository.findByUserId(otherUserId).isPresent());
     }
 
     private void persist(AuthenticationStateEntity state) {

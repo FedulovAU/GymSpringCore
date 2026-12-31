@@ -14,11 +14,14 @@ import gym.repository.TrainerRepository;
 import gym.repository.TrainingRepository;
 import gym.repository.TrainingTypeRepository;
 import gym.repository.UserRepository;
+import gym.service.event.TrainingAddedEvent;
 import gym.service.exception.CannotScheduleTrainingException;
 import gym.service.exception.ProfileNotFoundException;
+import gym.service.mapper.AnalyticsEventMapper;
 import gym.service.mapper.GymMapper;
 import io.micrometer.core.annotation.Timed;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,6 +37,8 @@ public class TrainingService {
     private final TrainingTypeRepository trainingTypeRepository;
     private final UserRepository userRepository;
     private final GymMapper gymMapper;
+    private final AnalyticsEventMapper analyticsEventMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public TrainingService(
             TrainingRepository trainingRepository,
@@ -41,18 +46,22 @@ public class TrainingService {
             TrainerRepository trainerRepository,
             TrainingTypeRepository trainingTypeRepository,
             UserRepository userRepository,
-            GymMapper gymMapper) {
+            GymMapper gymMapper,
+            AnalyticsEventMapper analyticsEventMapper,
+            ApplicationEventPublisher eventPublisher) {
         this.trainingRepository = trainingRepository;
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
         this.trainingTypeRepository = trainingTypeRepository;
         this.userRepository = userRepository;
         this.gymMapper = gymMapper;
+        this.analyticsEventMapper = analyticsEventMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Timed(value = "gym.training.scheduling", description = "Time taken to schedule a training.")
     @Transactional
-    public Training addTraining(AddTraining request) {
+    public Training addTraining(String accessToken, String traceId, AddTraining request) {
         trainerRepository.findUserIdByTrainerId(request.trainerId())
                 .ifPresent(user -> userRepository.findLockedById(user.getUserId()));
         traineeRepository.findUserIdByTraineeId(request.traineeId())
@@ -68,6 +77,9 @@ public class TrainingService {
 
         var training = gymMapper.toTrainingEntity(request, trainee, trainer);
         training = trainingRepository.save(training);
+
+        var addedTraining = analyticsEventMapper.toAddedTrainingEvent(training);
+        eventPublisher.publishEvent(new TrainingAddedEvent(accessToken, traceId, addedTraining));
 
         log.info("addTraining completed, trainingId={}, traineeId={}, trainerId={}.",
                 training.getId(), trainee.getId(), trainer.getId());

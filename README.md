@@ -3,10 +3,38 @@
 A gym management application on Spring Boot and Hibernate: trainees, trainers and trainings, stored in
 PostgreSQL. The entity repositories use Spring Data JPA.
 
+It runs as three services: the gym service itself, a Eureka discovery service, and an analytics service that
+keeps monthly training totals per trainer. See [Modules](#modules) and [Training analytics](#training-analytics).
+
 ## Modules
 
-The gym application lives in the `gym-service/` Maven module. The root `pom.xml` is an aggregator that only
-lists the modules, so Maven commands keep working from the project root.
+Three Spring Boot applications in one repository:
+
+| Module | Port | What it does |
+|---|---|---|
+| `gym-service/` | 8080 | the gym service: trainees, trainers, trainings, authentication |
+| `discovery-service/` | 8761 | Eureka service registry |
+| `analytics-service/` | 8081 | monthly training totals per trainer, kept in memory |
+
+The root `pom.xml` is an aggregator: `<packaging>pom</packaging>`, no sources and no dependencies of its own,
+naming the three modules:
+
+```xml
+<modules>
+    <module>gym-service</module>
+    <module>discovery-service</module>
+    <module>analytics-service</module>
+</modules>
+```
+
+A plain `mvn` command at the repository root therefore builds all three services, and `-pl gym-service` limits
+it to one. The aggregator only aggregates: every module keeps `spring-boot-starter-parent` as its own parent,
+so none of them inherits anything from the root, and each can be built on its own from inside its folder.
+IntelliJ picks up all three modules when the root `pom.xml` is imported.
+
+The three services share no common module. Token validation, the trace id filter, the REST call log and the
+problem-detail handler are duplicated in the analytics service on purpose, so that neither service depends on
+the other's release.
 
 ## Requirements
 
@@ -18,26 +46,26 @@ Run all commands from the project root folder.
 
 ## Launch
 
-The application is packaged as an executable jar with embedded Tomcat and runs in Docker, next to
-the database.
+Each service is packaged as an executable jar with embedded Tomcat and runs in Docker, next to the database.
+The jars are built inside the image, so Maven is not needed on the host to launch the application.
 
-1. Build the jar:
-
-   ```bash
-   mvn package
-   ```
-
-2. Build the application image with the jar, then start the database and the application:
+1. Build the three jars and the images, then start the database and the three services:
 
    ```bash
    docker compose up -d --build --wait
    ```
 
-3. Stop everything when you are done:
+2. Stop everything when you are done:
 
    ```bash
    docker compose down
    ```
+
+All three images come from the single `docker/Dockerfile`. Its first stage runs `mvn -DskipTests
+package` on a `maven:3-eclipse-temurin-27` image; the three runtime stages, selected by `target:` in
+`compose.yaml`, each copy one jar onto a `eclipse-temurin:27-jre` image. The stage is shared, so Maven runs once
+per `--build`, and the local Maven repository is kept in a BuildKit cache mount, so later builds don't download
+the dependencies again.
 
 ## REST API
 
@@ -77,6 +105,28 @@ profile and compares its user with the token's user.
 A token with the wrong role gets `403` with the problem type `access-denied`. A token of another user gets `403` with
 the problem type `not-profile-owner`.
 
+## Training analytics
+
+The analytics service accumulates, per trainer, the total training minutes of every month. It never returns
+them: there is no read endpoint, by design.
+
+The gym service reports two things:
+
+- `POST /trainings` succeeded: one `ADD` entry, to `POST /training-summaries`.
+- `DELETE /trainees` succeeded: one `DELETE` entry per training the cascade removed, sent together to
+  `POST /training-summaries/batch`. A trainee with no trainings reports nothing.
+
+### Authentication
+
+The analytics service validates the token the gym service forwards, with the same secret and the same
+algorithm. It issues no tokens and has no login. Both `TRAINEE` and `TRAINER` are accepted, because the gym
+service forwards whichever token its own caller sent: a trainer's for `POST /trainings`, a trainee's for
+`DELETE /trainees`.
+
+It cannot see revocation. `authentication_state` lives in the gym database, and the analytics service has no
+access to it, so a token revoked by a logout, a password change, a deactivation or a deletion keeps working
+there until it expires.
+
 ## Database
 
 ### Connection
@@ -107,10 +157,11 @@ user, password and JWT secret, not the values from `.env`. If you change the `DB
 `JWT_SECRET` signs the access tokens and must be at least 32 characters long. Without a profile it has no default:
 the application does not start without it. The value in `.env` is in the repository, so use it only for local development.
 
-To run the application outside Docker, start only the database and run the jar on the host with the `local`
-profile:
+To run the application outside Docker, build the jar on the host, start only the database and run the jar with
+the `local` profile:
 
 ```bash
+mvn -pl gym-service package
 docker compose up -d --wait postgres
 java -jar gym-service/target/gym.jar --spring.profiles.active=local
 ```
@@ -272,13 +323,23 @@ configured in `gym-service/src/main/resources/logback-spring.xml`.
 
 ## Build
 
-Compile, run the tests and package the executable jar:
+`docker compose up --build` builds the jars itself, so these commands are for running the tests or the jars on
+the host.
+
+Compile, run the tests and package all three executable jars:
 
 ```bash
 mvn package
 ```
 
-The jar is written to `gym-service/target/gym.jar`. It contains all dependencies and embedded Tomcat.
+The jars are written to `gym-service/target/gym.jar`, `discovery-service/target/discovery.jar` and
+`analytics-service/target/analytics.jar`. Each contains all its dependencies and embedded Tomcat.
+
+Build only the gym service:
+
+```bash
+mvn -pl gym-service package
+```
 
 Build without running the tests:
 
@@ -293,38 +354,47 @@ The controller tests start the whole application with mocked repositories, so th
 database. The repository tests need a running Docker, but not `docker compose`: Testcontainers starts temporary
 `postgres:19` containers with the schema from `db/01_schema.sql` and removes them after the run.
 
-Run the unit tests:
+The analytics service has no database, so none of its tests need Docker. The discovery service has no tests of
+its own.
+
+Run the unit tests of every service:
 
 ```bash
 mvn test
 ```
 
-Run the unit and integration tests:
+Run the unit and integration tests of every service:
 
 ```bash
 mvn verify
 ```
 
+Run only the gym service's tests:
+
+```bash
+mvn -pl gym-service verify
+```
+
 Run one test class:
 
 ```bash
-mvn test -Dtest=TraineeServiceTest
+mvn -pl gym-service test -Dtest=TraineeServiceTest
 ```
 
 Run one integration test class, without the unit tests:
 
 ```bash
-mvn verify -Dtest=NoUnitTests "-Dsurefire.failIfNoSpecifiedTests=false" "-Dit.test=TraineeControllerIT"
+mvn -pl gym-service verify -Dtest=NoUnitTests "-Dsurefire.failIfNoSpecifiedTests=false" "-Dit.test=TraineeControllerIT"
 ```
 
 Run one test method:
 
 ```bash
-mvn test -Dtest=TraineeServiceTest#switchActive_activeUser_deactivates
+mvn -pl gym-service test -Dtest=TraineeServiceTest#switchActive_activeUser_deactivates
 ```
 
-Test reports are written to `gym-service/target/surefire-reports/` (unit tests) and
-`gym-service/target/failsafe-reports/` (integration tests).
+Test reports are written to each module's `target/surefire-reports/` (unit tests) and
+`target/failsafe-reports/` (integration tests).
 
 ## Debug
 
@@ -338,5 +408,5 @@ Tests: this command waits until a debugger attaches on port **5005**. Stop the `
 container first, or change `DEBUG_PORT`, because both use the same port.
 
 ```bash
-mvn test -Dmaven.surefire.debug
+mvn -pl gym-service test -Dmaven.surefire.debug
 ```

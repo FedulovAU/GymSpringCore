@@ -1,6 +1,7 @@
 package gym.controller;
 
-import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.description.ErrorDescriptions;
+import gym.configuration.openapi.description.OperationDescriptions;
 import gym.dto.request.Credentials;
 import gym.dto.response.AccessToken;
 import gym.security.CurrentUserId;
@@ -32,19 +33,19 @@ public class AuthenticationController {
     }
 
     @Operation(summary = "Log in",
-            description = ApiDescriptions.OPERATION_LOG_IN)
+            description = OperationDescriptions.LOG_IN)
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            description = ErrorDescriptions.BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_BAD_CREDENTIALS,
+            description = "The username or password is wrong, or the user is inactive.",
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "429",
-            description = ApiDescriptions.RESPONSE_TOO_MANY_LOGIN_ATTEMPTS,
+            description = "The user is locked after too many wrong passwords. Try again later.",
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
@@ -56,9 +57,9 @@ public class AuthenticationController {
     }
 
     @Operation(summary = "Log out",
-            description = ApiDescriptions.OPERATION_LOG_OUT)
+            description = "Stops all tokens of the user, so it logs the user out on every device. Any valid token works.")
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))

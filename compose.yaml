@@ -1,4 +1,32 @@
 services:
+  discovery:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: discovery
+    container_name: gym-discovery
+    environment:
+      DISCOVERY_HOST: discovery
+    ports:
+      - "${DISCOVERY_PORT}:8761"
+
+  analytics:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+      target: analytics
+    container_name: gym-analytics
+    depends_on:
+      - discovery
+    environment:
+      SPRING_PROFILES_ACTIVE: local
+      JWT_SECRET: ${JWT_SECRET}
+      EUREKA_SERVICE_URL: http://discovery:8761/eureka/
+    ports:
+      - "${ANALYTICS_PORT}:8081"
+    volumes:
+      - ./logs:/app/logs
+
   postgres:
     image: postgres:19
     container_name: gym-db
@@ -19,11 +47,14 @@ services:
   app:
     build:
       context: .
-      dockerfile: docker/app/Dockerfile
+      dockerfile: docker/Dockerfile
+      target: gym
     container_name: gym-app
     depends_on:
       postgres:
         condition: service_healthy
+      discovery:
+        condition: service_started
     environment:
       SPRING_PROFILES_ACTIVE: local
       DB_HOST: postgres
@@ -32,6 +63,7 @@ services:
       DB_USER: ${DB_USER}
       DB_PASSWORD: ${DB_PASSWORD}
       JWT_SECRET: ${JWT_SECRET}
+      EUREKA_SERVICE_URL: http://discovery:8761/eureka/
       JAVA_TOOL_OPTIONS: "-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
     ports:
       - "${SERVER_PORT}:8080"

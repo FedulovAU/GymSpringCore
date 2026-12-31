@@ -1,6 +1,8 @@
 package gym.controller;
 
-import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.filters.TraceId;
+import gym.configuration.openapi.description.ErrorDescriptions;
+import gym.configuration.openapi.description.OperationDescriptions;
 import gym.dto.request.AddTraining;
 import gym.dto.response.TrainingTypes;
 import gym.service.TrainingService;
@@ -14,6 +16,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -32,48 +36,51 @@ public class TrainingController {
     }
 
     @Operation(summary = "Add a training",
-            description = ApiDescriptions.OPERATION_ADD_TRAINING)
+            description = OperationDescriptions.ADD_TRAINING)
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            description = ErrorDescriptions.BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
-            description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
+            description = ErrorDescriptions.FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
-            description = ApiDescriptions.RESPONSE_TRAINEE_OR_TRAINER_NOT_FOUND,
+            description = "The trainee or trainer does not exist.",
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409",
-            description = ApiDescriptions.RESPONSE_TRAINING_CONFLICT,
+            description = ErrorDescriptions.TRAINING_CONFLICT,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @PreAuthorize("hasRole('TRAINER')")
     @PostMapping
     @ResponseStatus(HttpStatus.OK)
-    public void add(@Valid @RequestBody AddTraining request) {
-        trainingService.addTraining(request);
+    public void add(
+            @AuthenticationPrincipal Jwt jwt,
+            @TraceId String traceId,
+            @Valid @RequestBody AddTraining request) {
+        trainingService.addTraining(jwt.getTokenValue(), traceId, request);
     }
 
     @Operation(summary = "List training types",
-            description = ApiDescriptions.OPERATION_GET_TRAINING_TYPES)
+            description = "Any trainee token works.")
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
-            description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
+            description = ErrorDescriptions.FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))

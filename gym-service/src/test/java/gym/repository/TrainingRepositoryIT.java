@@ -7,31 +7,27 @@ import gym.dto.request.TraineeTrainingsFilter;
 import gym.dto.request.TrainerTrainingsFilter;
 import gym.enums.TrainingType;
 import gym.integration.RepositoryIT;
-import gym.integration.TestEntities;
+import gym.repository.util.RepositoryITUtil;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
-import static gym.repository.RepositoryITPreconditionsUtil.AFTER_PERIOD;
-import static gym.repository.RepositoryITPreconditionsUtil.BEFORE_PERIOD;
-import static gym.repository.RepositoryITPreconditionsUtil.FROM;
-import static gym.repository.RepositoryITPreconditionsUtil.PERIOD_END;
-import static gym.repository.RepositoryITPreconditionsUtil.PERIOD_START;
-import static gym.repository.RepositoryITPreconditionsUtil.TO;
-import static gym.repository.RepositoryITPreconditionsUtil.TRAINEE_JOHN_SMITH_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.TRAINER_ANNA_LEE_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.UNKNOWN_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.traineeJohnSmith;
-import static gym.repository.RepositoryITPreconditionsUtil.traineeMiaWong;
-import static gym.repository.RepositoryITPreconditionsUtil.trainerAnnaLee;
-import static gym.repository.RepositoryITPreconditionsUtil.trainerMarkBrown;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @RepositoryIT
 class TrainingRepositoryIT {
+
+    private static final LocalDate FROM = LocalDate.of(2030, 1, 10);
+    private static final LocalDate TO = LocalDate.of(2030, 1, 11);
+    private static final LocalDateTime BEFORE_PERIOD = LocalDateTime.of(2030, 1, 9, 23, 59);
+    private static final LocalDateTime PERIOD_START = LocalDateTime.of(2030, 1, 10, 0, 0);
+    private static final LocalDateTime PERIOD_END = LocalDateTime.of(2030, 1, 11, 23, 59);
+    private static final LocalDateTime AFTER_PERIOD = LocalDateTime.of(2030, 1, 12, 0, 0);
 
     private final TrainingRepository trainingRepository;
     private final TestEntityManager entityManager;
@@ -46,23 +42,30 @@ class TrainingRepositoryIT {
 
     @BeforeEach
     void setUp() {
-        traineeJohnSmith = entityManager.persist(traineeJohnSmith());
-        var traineeMiaWong = entityManager.persist(traineeMiaWong());
-        trainerAnnaLee = entityManager.persist(trainerAnnaLee());
-        var trainerMarkBrown = entityManager.persist(trainerMarkBrown());
+        traineeJohnSmith = entityManager.persist(RepositoryITUtil.buildTraineeEntity("John_Smith"));
+        trainerAnnaLee = entityManager.persist(
+                RepositoryITUtil.buildTrainerEntity("Anna_Lee", TrainingType.CROSSFIT));
+        var traineeMiaWong = entityManager.persist(RepositoryITUtil.buildTraineeEntity("Mia_Wong"));
+        var trainerMarkBrown = entityManager.persist(
+                RepositoryITUtil.buildTrainerEntity("Mark_Brown", TrainingType.FITNESS));
 
-        entityManager.persist(TestEntities.training(traineeJohnSmith, trainerAnnaLee, "John before", BEFORE_PERIOD));
-        entityManager.persist(TestEntities.training(traineeJohnSmith, trainerAnnaLee, "John start", PERIOD_START));
-        entityManager.persist(TestEntities.training(traineeJohnSmith, trainerMarkBrown, "John end", PERIOD_END));
-        entityManager.persist(TestEntities.training(traineeJohnSmith, trainerMarkBrown, "John after", AFTER_PERIOD));
-        entityManager.persist(TestEntities.training(traineeMiaWong, trainerAnnaLee, "Mia start", PERIOD_START));
+        entityManager.persist(
+                RepositoryITUtil.buildTrainingEntity(traineeJohnSmith, trainerAnnaLee, "John before", BEFORE_PERIOD));
+        entityManager.persist(
+                RepositoryITUtil.buildTrainingEntity(traineeJohnSmith, trainerAnnaLee, "John start", PERIOD_START));
+        entityManager.persist(
+                RepositoryITUtil.buildTrainingEntity(traineeJohnSmith, trainerMarkBrown, "John end", PERIOD_END));
+        entityManager.persist(
+                RepositoryITUtil.buildTrainingEntity(traineeJohnSmith, trainerMarkBrown, "John after", AFTER_PERIOD));
+        entityManager.persist(
+                RepositoryITUtil.buildTrainingEntity(traineeMiaWong, trainerAnnaLee, "Mia start", PERIOD_START));
         entityManager.flush();
         entityManager.clear();
     }
 
     @Test
     void findTraineeTrainings_onlyUsername_returnsAllTrainingsOfTrainee() {
-        var filter = new TraineeTrainingsFilter(TRAINEE_JOHN_SMITH_USERNAME, null, null, null, null);
+        var filter = new TraineeTrainingsFilter("John_Smith", null, null, null, null);
 
         var found = trainingRepository.findTraineeTrainings(filter);
 
@@ -71,7 +74,7 @@ class TrainingRepositoryIT {
 
     @Test
     void findTraineeTrainings_period_includesBothBoundaryDays() {
-        var filter = new TraineeTrainingsFilter(TRAINEE_JOHN_SMITH_USERNAME, FROM, TO, null, null);
+        var filter = new TraineeTrainingsFilter("John_Smith", FROM, TO, null, null);
 
         var found = trainingRepository.findTraineeTrainings(filter);
 
@@ -80,8 +83,8 @@ class TrainingRepositoryIT {
 
     @Test
     void findTraineeTrainings_trainerFirstOrLastName_returnsTrainingsWithTrainer() {
-        var firstNameFilter = new TraineeTrainingsFilter(TRAINEE_JOHN_SMITH_USERNAME, null, null, "Anna", null);
-        var lastNameFilter = new TraineeTrainingsFilter(TRAINEE_JOHN_SMITH_USERNAME, null, null, "Brown", null);
+        var firstNameFilter = new TraineeTrainingsFilter("John_Smith", null, null, "Anna", null);
+        var lastNameFilter = new TraineeTrainingsFilter("John_Smith", null, null, "Brown", null);
 
         var byFirstName = trainingRepository.findTraineeTrainings(firstNameFilter);
         var byLastName = trainingRepository.findTraineeTrainings(lastNameFilter);
@@ -92,7 +95,7 @@ class TrainingRepositoryIT {
 
     @Test
     void findTraineeTrainings_trainingType_returnsTrainingsOfType() {
-        var filter = new TraineeTrainingsFilter(TRAINEE_JOHN_SMITH_USERNAME, null, null, null, TrainingType.FITNESS);
+        var filter = new TraineeTrainingsFilter("John_Smith", null, null, null, TrainingType.FITNESS);
 
         var found = trainingRepository.findTraineeTrainings(filter);
 
@@ -101,14 +104,14 @@ class TrainingRepositoryIT {
 
     @Test
     void findTraineeTrainings_unknownUsername_returnsEmpty() {
-        var filter = new TraineeTrainingsFilter(UNKNOWN_USERNAME, null, null, null, null);
+        var filter = new TraineeTrainingsFilter("Leo_Stone", null, null, null, null);
 
         assertTrue(trainingRepository.findTraineeTrainings(filter).isEmpty());
     }
 
     @Test
     void findTrainerTrainings_onlyUsername_returnsAllTrainingsOfTrainer() {
-        var filter = new TrainerTrainingsFilter(TRAINER_ANNA_LEE_USERNAME, null, null, null);
+        var filter = new TrainerTrainingsFilter("Anna_Lee", null, null, null);
 
         var found = trainingRepository.findTrainerTrainings(filter);
 
@@ -117,7 +120,7 @@ class TrainingRepositoryIT {
 
     @Test
     void findTrainerTrainings_periodAndTraineeName_returnsMatchingTrainings() {
-        var filter = new TrainerTrainingsFilter(TRAINER_ANNA_LEE_USERNAME, FROM, TO, "Smith");
+        var filter = new TrainerTrainingsFilter("Anna_Lee", FROM, TO, "Smith");
 
         var found = trainingRepository.findTrainerTrainings(filter);
 
@@ -126,7 +129,7 @@ class TrainingRepositoryIT {
 
     @Test
     void findTrainerTrainings_unknownUsername_returnsEmpty() {
-        var filter = new TrainerTrainingsFilter(UNKNOWN_USERNAME, null, null, null);
+        var filter = new TrainerTrainingsFilter("Leo_Stone", null, null, null);
 
         assertTrue(trainingRepository.findTrainerTrainings(filter).isEmpty());
     }

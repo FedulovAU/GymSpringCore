@@ -2,6 +2,12 @@ server:
   port: ${SERVER_PORT:8080}
 
 spring:
+  application:
+    name: gym-service
+  cloud:
+    circuitbreaker:
+      resilience4j:
+        disable-thread-pool: true
   datasource:
     driver-class-name: org.postgresql.Driver
     url: jdbc:postgresql://${DB_HOST}:${DB_PORT}/${DB_NAME}?logServerErrorDetail=false
@@ -9,6 +15,12 @@ spring:
     password: ${DB_PASSWORD}
     hikari:
       connection-timeout: 5000
+  http:
+    serviceclient:
+      analytics:
+        base-url: lb://analytics-service
+        connect-timeout: 1s
+        read-timeout: 2s
   jdbc:
     template:
       query-timeout: ${database-health.response-time-max}
@@ -22,6 +34,12 @@ spring:
         jwt:
           authorities-claim-name: role
           authority-prefix: ROLE_
+  task:
+    execution:
+      pool:
+        core-size: 2
+        max-size: 4
+        queue-capacity: 100
 
 management:
   endpoints:
@@ -34,6 +52,23 @@ management:
   observations:
     annotations:
       enabled: true
+
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_SERVICE_URL:http://localhost:8761/eureka/}
+  instance:
+    prefer-ip-address: true
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      analytics:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
 
 database-health:
   response-time-max: 1s

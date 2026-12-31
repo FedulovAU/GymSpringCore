@@ -1,6 +1,6 @@
 package gym.dto.request;
 
-import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.description.RequestDescriptions;
 import gym.service.validation.PersonName;
 import gym.service.validation.ValidPeriod;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -11,17 +11,17 @@ import java.time.LocalDateTime;
 
 @ValidPeriod
 public record TrainerTrainingsFilter(
-        @Schema(description = ApiDescriptions.USERNAME, example = "Anna_Lee")
+        @Schema(description = RequestDescriptions.USERNAME, example = "Anna_Lee")
         @NotBlank(message = "Trainer username is required.")
         String trainerUsername,
 
-        @Schema(description = ApiDescriptions.FROM_DATE, example = "2026-12-01")
+        @Schema(description = RequestDescriptions.FROM_DATE, example = "2026-12-01")
         LocalDate fromDate,
 
-        @Schema(description = ApiDescriptions.TO_DATE, example = "2026-12-31")
+        @Schema(description = RequestDescriptions.TO_DATE, example = "2026-12-31")
         LocalDate toDate,
 
-        @Schema(description = ApiDescriptions.FIRST_OR_LAST_NAME, example = "John")
+        @Schema(description = RequestDescriptions.FIRST_OR_LAST_NAME, example = "John")
         @PersonName(field = "Trainee name", required = false)
         String traineeName) implements Period {
 

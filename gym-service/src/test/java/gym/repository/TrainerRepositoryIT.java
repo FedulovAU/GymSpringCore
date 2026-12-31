@@ -1,20 +1,15 @@
 package gym.repository;
 
 import gym.data.TrainerEntity;
+import gym.enums.Role;
 import gym.enums.TrainingType;
 import gym.integration.RepositoryIT;
+import gym.repository.util.RepositoryITUtil;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.jpa.test.autoconfigure.TestEntityManager;
 
 import java.util.Set;
 
-import static gym.repository.RepositoryITPreconditionsUtil.TRAINER_ANNA_LEE_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.UNKNOWN_ID;
-import static gym.repository.RepositoryITPreconditionsUtil.UNKNOWN_USERNAME;
-import static gym.repository.RepositoryITPreconditionsUtil.trainerAnnaLee;
-import static gym.repository.RepositoryITPreconditionsUtil.trainerMarkBrown;
-import static gym.repository.RepositoryITPreconditionsUtil.trainerSaraConnor;
-import static gym.repository.RepositoryITPreconditionsUtil.userKateGreen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -31,26 +26,26 @@ class TrainerRepositoryIT {
 
     @Test
     void findByUsername_existingTrainer_returnsTrainer() {
-        var trainer = persist(trainerAnnaLee());
+        var trainer = persist(RepositoryITUtil.buildTrainerEntity("Anna_Lee", TrainingType.CROSSFIT));
 
-        var found = trainerRepository.findByUsername(TRAINER_ANNA_LEE_USERNAME).orElseThrow();
+        var found = trainerRepository.findByUsername("Anna_Lee").orElseThrow();
 
         assertEquals(trainer.getId(), found.getId());
-        assertEquals(TRAINER_ANNA_LEE_USERNAME, found.getUser().getUsername());
+        assertEquals("Anna_Lee", found.getUser().getUsername());
         assertEquals(TrainingType.CROSSFIT, found.getSpecialization().getTrainingType());
     }
 
     @Test
     void findByUsername_unknownUsername_returnsEmpty() {
-        persist(trainerAnnaLee());
+        persist(RepositoryITUtil.buildTrainerEntity("Anna_Lee", TrainingType.CROSSFIT));
 
-        assertTrue(trainerRepository.findByUsername(UNKNOWN_USERNAME).isEmpty());
+        assertTrue(trainerRepository.findByUsername("Leo_Stone").isEmpty());
     }
 
     @Test
     void findUserIdByTrainerId_existingTrainer_returnsIdOfItsUser() {
-        entityManager.persist(userKateGreen());
-        var trainer = persist(trainerAnnaLee());
+        entityManager.persist(RepositoryITUtil.buildUserEntity("Kate_Green", Role.TRAINEE));
+        var trainer = persist(RepositoryITUtil.buildTrainerEntity("Anna_Lee", TrainingType.CROSSFIT));
 
         var found = trainerRepository.findUserIdByTrainerId(trainer.getId()).orElseThrow();
 
@@ -59,20 +54,20 @@ class TrainerRepositoryIT {
 
     @Test
     void findUserIdByTrainerId_unknownId_returnsEmpty() {
-        assertTrue(trainerRepository.findUserIdByTrainerId(UNKNOWN_ID).isEmpty());
+        assertTrue(trainerRepository.findUserIdByTrainerId(999L).isEmpty());
     }
 
     @Test
     void findAllByIds_unknownIdAmongIds_returnsOnlyRequestedExistingTrainers() {
-        var trainerAnnaLee = persist(trainerAnnaLee());
-        var trainerMarkBrown = persist(trainerMarkBrown());
-        persist(trainerSaraConnor());
+        var annaLee = persist(RepositoryITUtil.buildTrainerEntity("Anna_Lee", TrainingType.CROSSFIT));
+        var markBrown = persist(RepositoryITUtil.buildTrainerEntity("Mark_Brown", TrainingType.FITNESS));
+        persist(RepositoryITUtil.buildTrainerEntity("Sara_Connor", TrainingType.CROSSFIT));
 
-        var ids = Set.of(trainerAnnaLee.getId(), trainerMarkBrown.getId(), UNKNOWN_ID);
+        var ids = Set.of(annaLee.getId(), markBrown.getId(), 999L);
         var found = trainerRepository.findAllByIds(ids);
 
         assertEquals(2, found.size());
-        assertEquals(Set.of(trainerAnnaLee, trainerMarkBrown), Set.copyOf(found));
+        assertEquals(Set.of(annaLee, markBrown), Set.copyOf(found));
     }
 
     private TrainerEntity persist(TrainerEntity trainer) {

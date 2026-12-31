@@ -13,13 +13,16 @@ import gym.repository.TraineeRepository;
 import gym.repository.TrainerRepository;
 import gym.repository.UserIdView;
 import gym.repository.UserRepository;
+import gym.service.event.TrainingsDeletedEvent;
 import gym.service.exception.CannotRegisterTraineeException;
 import gym.service.exception.IncorrectCurrentPasswordException;
 import gym.service.exception.ProfileNotFoundException;
 import gym.service.helper.PasswordGenerator;
 import gym.service.helper.UsernameGenerator;
+import gym.service.mapper.AnalyticsEventMapper;
 import gym.service.mapper.GymMapper;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.resilience.annotation.Retryable;
 import org.springframework.stereotype.Service;
@@ -40,6 +43,8 @@ public class TraineeService {
     private final PasswordGenerator passwordGenerator;
     private final GymMapper gymMapper;
     private final GymMetrics gymMetrics;
+    private final AnalyticsEventMapper analyticsEventMapper;
+    private final ApplicationEventPublisher eventPublisher;
 
     public TraineeService(
             TraineeRepository traineeRepository,
@@ -49,7 +54,9 @@ public class TraineeService {
             UsernameGenerator usernameGenerator,
             PasswordGenerator passwordGenerator,
             GymMapper gymMapper,
-            GymMetrics gymMetrics) {
+            GymMetrics gymMetrics,
+            AnalyticsEventMapper analyticsEventMapper,
+            ApplicationEventPublisher eventPublisher) {
         this.traineeRepository = traineeRepository;
         this.trainerRepository = trainerRepository;
         this.userRepository = userRepository;
@@ -58,6 +65,8 @@ public class TraineeService {
         this.passwordGenerator = passwordGenerator;
         this.gymMapper = gymMapper;
         this.gymMetrics = gymMetrics;
+        this.analyticsEventMapper = analyticsEventMapper;
+        this.eventPublisher = eventPublisher;
     }
 
     @Retryable(includes = CannotRegisterTraineeException.class, maxRetries = 3, delay = 50, jitter = 25)
@@ -161,12 +170,19 @@ public class TraineeService {
     }
 
     @Transactional
-    public void deleteProfile(Long userId, String username) {
+    public void deleteProfile(String accessToken, String traceId, Long userId, String username) {
         userRepository.findLockedById(userId);
         TraineeEntity trainee = traineeRepository.findByUsername(username)
                 .orElseThrow(() -> new ProfileNotFoundException("Trainee not found."));
+
+        var deletedTrainings = analyticsEventMapper.toDeletedTrainingEvents(trainee.getTrainings());
         traineeRepository.delete(trainee);
         authenticationService.deleteState(trainee.getUser().getId());
+
+        if (!deletedTrainings.trainings().isEmpty()) {
+            eventPublisher.publishEvent(new TrainingsDeletedEvent(accessToken, traceId, deletedTrainings));
+        }
+
         log.info("deleteProfile completed, traineeId={}.", trainee.getId());
     }
 }

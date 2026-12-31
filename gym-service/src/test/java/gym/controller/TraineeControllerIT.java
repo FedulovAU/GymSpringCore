@@ -1,524 +1,407 @@
 package gym.controller;
 
-import gym.data.AuthenticationStateEntity;
-import gym.data.TraineeEntity;
-import gym.data.UserEntity;
-import gym.dto.request.ChangePassword;
-import gym.dto.request.CreateTrainee;
-import gym.dto.request.TraineeTrainingsFilter;
-import gym.dto.request.UpdateAssignedTrainers;
-import gym.dto.request.UpdateTrainee;
+import gym.configuration.filters.TraceIdFilter;
+import gym.controller.util.ControllerITUtil;
+import gym.controller.util.RawRequestBodyUtil;
+import gym.dto.request.*;
 import gym.dto.response.Trainee;
-import gym.dto.response.Training;
 import gym.dto.response.Trainings;
-import gym.enums.TrainingType;
-import gym.integration.ApiClient;
 import gym.integration.ControllerIT;
-import gym.integration.TestEntities;
-import gym.integration.TestProblems;
-import gym.repository.AuthenticationStateRepository;
-import gym.repository.TraineeRepository;
-import gym.repository.TrainerRepository;
-import gym.repository.TrainingRepository;
-import gym.repository.UserRepository;
-import org.junit.jupiter.api.BeforeEach;
+import gym.security.ActiveTokenValidator;
+import gym.security.GymUserDetailsService;
+import gym.security.TraineeAuthChecks;
+import gym.service.TraineeService;
+import gym.service.TrainingService;
+import gym.service.exception.CannotRegisterTraineeException;
+import gym.service.exception.NotProfileOwnerException;
+import gym.service.exception.ProfileNotFoundException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.ArgumentCaptor;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
-import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.assertj.MockMvcTester;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
-import static gym.controller.ControllerITPreconditionsUtil.NEW_ADDRESS;
-import static gym.controller.ControllerITPreconditionsUtil.NEW_BIRTH_DATE;
-import static gym.controller.ControllerITPreconditionsUtil.NEW_ID;
-import static gym.controller.ControllerITPreconditionsUtil.NEW_PASSWORD;
-import static gym.controller.ControllerITPreconditionsUtil.NEW_USER_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TOKEN_VERSION;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_JOHN_SMITH;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_JOHN_SMITH_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_JOHN_SMITH_USERNAME;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_JOHN_SMITH_USER_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_MIA_WONG_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_MIA_WONG_USERNAME;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_MIA_WONG_USER_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINER_ANNA_LEE;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINER_MARK_BROWN;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINER_MARK_BROWN_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINING_DATE;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINING_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINING_NAME;
-import static gym.controller.ControllerITPreconditionsUtil.UNKNOWN_ID;
-import static gym.controller.ControllerITPreconditionsUtil.UNKNOWN_USERNAME;
-import static gym.controller.ControllerITPreconditionsUtil.WRONG_PASSWORD;
-import static gym.controller.ControllerITPreconditionsUtil.authenticationState;
-import static gym.controller.ControllerITPreconditionsUtil.traineeJohnSmithWithTrainerAnnaLee;
-import static gym.controller.ControllerITPreconditionsUtil.traineeMiaWong;
-import static gym.controller.ControllerITPreconditionsUtil.trainerAnnaLee;
-import static gym.controller.ControllerITPreconditionsUtil.trainerMarkBrown;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.AdditionalAnswers.returnsFirstArg;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.*;
 
+@WebMvcTest(TraineeController.class)
+@MockitoBean(types = {
+        TraineeService.class,
+        TrainingService.class,
+        TraineeAuthChecks.class,
+        ActiveTokenValidator.class,
+        GymUserDetailsService.class
+})
 @ControllerIT
-class TraineeControllerIT {
+public class TraineeControllerIT {
+    private final MockMvcTester mockMvc;
+    private final JsonMapper jsonMapper;
+    private final TraineeService traineeService;
+    private final TrainingService trainingService;
+    private final TraineeAuthChecks traineeAuthChecks;
 
-    private final ApiClient apiClient;
-    private final PasswordEncoder passwordEncoder;
-    private final TraineeRepository traineeRepository;
-    private final TrainerRepository trainerRepository;
-    private final TrainingRepository trainingRepository;
-    private final UserRepository userRepository;
-    private final AuthenticationStateRepository authenticationStateRepository;
-
-    private TraineeEntity trainee;
-    private UserEntity user;
-
-    TraineeControllerIT(
-            ApiClient apiClient,
-            PasswordEncoder passwordEncoder,
-            TraineeRepository traineeRepository,
-            TrainerRepository trainerRepository,
-            TrainingRepository trainingRepository,
-            UserRepository userRepository,
-            AuthenticationStateRepository authenticationStateRepository) {
-        this.apiClient = apiClient;
-        this.passwordEncoder = passwordEncoder;
-        this.traineeRepository = traineeRepository;
-        this.trainerRepository = trainerRepository;
-        this.trainingRepository = trainingRepository;
-        this.userRepository = userRepository;
-        this.authenticationStateRepository = authenticationStateRepository;
-    }
-
-    @BeforeEach
-    void setUp() {
-        trainee = traineeJohnSmithWithTrainerAnnaLee();
-        user = trainee.getUser();
+    public TraineeControllerIT(MockMvcTester mockMvcTester,
+                               JsonMapper jsonMapper,
+                               TraineeService traineeService,
+                               TrainingService trainingService,
+                               TraineeAuthChecks traineeAuthChecks){
+        this.mockMvc = mockMvcTester;
+        this.jsonMapper = jsonMapper;
+        this.traineeService = traineeService;
+        this.trainingService = trainingService;
+        this.traineeAuthChecks = traineeAuthChecks;
     }
 
     @Test
-    void create_nameAlreadyTaken_createsTraineeWithNextUsernameSuffix() {
-        when(userRepository.findFirstByBaseUsernameOrderByUsernameSuffixDesc(TRAINEE_JOHN_SMITH_USERNAME))
-                .thenReturn(Optional.of(user));
-        when(traineeRepository.save(any())).thenAnswer(invocation -> {
-            TraineeEntity saved = invocation.getArgument(0);
-            saved.setId(NEW_ID);
-            saved.getUser().setId(NEW_USER_ID);
-            return saved;
-        });
+    void create_validCreateTraineeRequest_returnsCreatedTrainee(){
+        var createTraineeRequest = ControllerITUtil.buildCreateTrainee();
+        var expectedResponse = ControllerITUtil.buildTrainee(1L);
 
-        var request = new CreateTrainee("John", "Smith", NEW_BIRTH_DATE, NEW_ADDRESS);
-        var response = apiClient.send(HttpMethod.POST, "/trainees", request);
+        when(traineeService.createTrainee(createTraineeRequest))
+                .thenReturn(expectedResponse);
 
-        var expected = new Trainee(
-                NEW_ID, "John_Smith_1", "John", "Smith", NEW_BIRTH_DATE, NEW_ADDRESS, List.of());
-        assertThat(response).hasStatus(HttpStatus.CREATED).bodyJson().convertTo(Trainee.class).isEqualTo(expected);
-        verify(userRepository).findFirstByBaseUsernameOrderByUsernameSuffixDesc(TRAINEE_JOHN_SMITH_USERNAME);
+        var request = mockMvc.method(HttpMethod.POST)
+                .uri("/trainees")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(createTraineeRequest));
 
-        var expectedEntity = TestEntities.trainee("John", "Smith");
-        expectedEntity.setId(NEW_ID);
-        expectedEntity.getUser().setId(NEW_USER_ID);
-        expectedEntity.setDateOfBirth(NEW_BIRTH_DATE);
-        expectedEntity.setAddress(NEW_ADDRESS);
-        expectedEntity.getUser().setUsername("John_Smith_1");
-        expectedEntity.getUser().setUsernameSuffix(1);
+        assertThat(request)
+                .hasStatus(HttpStatus.CREATED)
+                .bodyJson().convertTo(Trainee.class).isEqualTo(expectedResponse);
 
-        var captor = ArgumentCaptor.forClass(TraineeEntity.class);
-        verify(traineeRepository).save(captor.capture());
-
-        var saved = captor.getValue();
-        expectedEntity.getUser().setPassword(saved.getUser().getPassword());
-        assertThat(saved).usingRecursiveComparison().isEqualTo(expectedEntity);
-
-        var stateCaptor = ArgumentCaptor.forClass(AuthenticationStateEntity.class);
-        verify(authenticationStateRepository).save(stateCaptor.capture());
-        var expectedState = TestEntities.authenticationState(NEW_USER_ID, 0);
-        assertThat(stateCaptor.getValue()).usingRecursiveComparison().isEqualTo(expectedState);
+        var captor = ArgumentCaptor.forClass(CreateTrainee.class);
+        verify(traineeService).createTrainee(captor.capture());
+        assertThat(captor.getValue()).isEqualTo(createTraineeRequest);
     }
 
     @Test
-    void create_invalidFirstName_returnsBadRequestAndCreatesNothing() {
-        var request = new CreateTrainee("J0hn", "Smith", NEW_BIRTH_DATE, NEW_ADDRESS);
-        var response = apiClient.send(HttpMethod.POST, "/trainees", request);
+    void create_anotherUserWithSameUsernameAddedConcurrently_conflictError(){
+        var createTraineeRequest = ControllerITUtil.buildCreateTrainee();
 
-        var expected = TestProblems.validationFailed("First name must contain only letters.", "/trainees");
-        assertThat(response)
-                .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        verifyNoInteractions(userRepository, traineeRepository);
+        when(traineeService.createTrainee(createTraineeRequest))
+                .thenThrow(new CannotRegisterTraineeException("Cannot register trainee", new RuntimeException()));
+
+        var request = mockMvc.method(HttpMethod.POST)
+                .uri("/trainees")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(createTraineeRequest));
+
+        assertThat(request).hasStatus(HttpStatus.CONFLICT);
+        verify(traineeService).createTrainee(createTraineeRequest);
     }
 
     @Test
-    void getProfile_existingTrainee_returnsProfileWithTrainers() {
-        when(traineeRepository.findByUsername(TRAINEE_JOHN_SMITH_USERNAME)).thenReturn(Optional.of(trainee));
+    void getProfile_existingUsername_returnsExistedTrainee(){
+        var username = "John_Smith";
+        var userId = 1L;
 
-        var response = apiClient.sendAs(user, HttpMethod.GET, "/trainees?username=" + TRAINEE_JOHN_SMITH_USERNAME);
+        var expectedResponse = ControllerITUtil.buildTrainee(userId, username);
+        when(traineeService.findByUsername(username))
+                .thenReturn(Optional.of(expectedResponse));
 
-        var expected = new Trainee(
-                TRAINEE_JOHN_SMITH_ID,
-                TRAINEE_JOHN_SMITH_USERNAME,
-                "John",
-                "Smith",
-                TestEntities.BIRTH_DATE,
-                TestEntities.ADDRESS,
-                List.of(TRAINER_ANNA_LEE));
-        assertThat(response).hasStatus(HttpStatus.OK).bodyJson().convertTo(Trainee.class).isEqualTo(expected);
-        verify(traineeRepository).findByUsername(TRAINEE_JOHN_SMITH_USERNAME);
+        var request = mockMvc.method(HttpMethod.GET)
+                .uri("/trainees?username=" + username)
+                .contentType(MediaType.APPLICATION_JSON)
+                .with(ControllerITUtil.authenticatedTrainee(userId));
+
+        assertThat(request)
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().convertTo(Trainee.class).isEqualTo(expectedResponse);
+
+        verify(traineeService).findByUsername(username);
     }
 
     @Test
-    void getProfile_unknownUsername_returnsNotFound() {
-        when(traineeRepository.findByUsername(UNKNOWN_USERNAME)).thenReturn(Optional.empty());
+    void getProfile_nonExistingTraineeId_notFoundError(){
+        var username = "John_Smith";
+        var userId = 1L;
 
-        var response = apiClient.sendAs(user, HttpMethod.GET, "/trainees?username=" + UNKNOWN_USERNAME);
+        when(traineeService.findByUsername(username))
+                .thenReturn(Optional.empty());
 
-        var expected = TestProblems.profileNotFound("Trainee not found.", "/trainees");
-        assertThat(response)
-                .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        verify(traineeRepository).findByUsername(UNKNOWN_USERNAME);
+        var request = mockMvc.method(HttpMethod.GET)
+                .uri("/trainees?username=" + username)
+                .contentType(MediaType.APPLICATION_JSON)
+                .with(ControllerITUtil.authenticatedTrainee(userId));
+
+        assertThat(request).hasStatus(HttpStatus.NOT_FOUND);
+        verify(traineeService).findByUsername(username);
     }
 
     @Test
-    void update_ownProfile_savesChanges() {
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_JOHN_SMITH_USER_ID));
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
-        when(traineeRepository.save(any())).then(returnsFirstArg());
+    void update_validRequest_returnedUpdatedTrainee() {
+        var userId = 1L;
+        var traineeId = 10L;
 
-        var request = new UpdateTrainee("Johnny", "Stone", NEW_BIRTH_DATE, NEW_ADDRESS);
-        var response = apiClient.sendAs(user, HttpMethod.PUT, "/trainees/1", request);
+        var updateRequest = ControllerITUtil.buildUpdateTrainee();
+        var expectedResponse = ControllerITUtil.buildTrainee(traineeId);
 
-        var expected = new Trainee(
-                TRAINEE_JOHN_SMITH_ID,
-                TRAINEE_JOHN_SMITH_USERNAME,
-                "Johnny",
-                "Stone",
-                NEW_BIRTH_DATE,
-                NEW_ADDRESS,
-                List.of(TRAINER_ANNA_LEE));
-        assertThat(response).hasStatus(HttpStatus.OK).bodyJson().convertTo(Trainee.class).isEqualTo(expected);
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID);
-        verify(userRepository).findLockedById(TRAINEE_JOHN_SMITH_USER_ID);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
+        when(traineeService.updateTrainee(userId, traineeId, updateRequest))
+                .thenReturn(expectedResponse);
 
-        var expectedEntity = traineeJohnSmithWithTrainerAnnaLee();
-        expectedEntity.getUser().setFirstName("Johnny");
-        expectedEntity.getUser().setLastName("Stone");
-        expectedEntity.setDateOfBirth(NEW_BIRTH_DATE);
-        expectedEntity.setAddress(NEW_ADDRESS);
+        var request = mockMvc.method(HttpMethod.PUT)
+                .uri("/trainees/" + traineeId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(updateRequest))
+                .with(ControllerITUtil.authenticatedTrainee(userId));
 
-        var captor = ArgumentCaptor.forClass(TraineeEntity.class);
-        verify(traineeRepository).save(captor.capture());
-        assertThat(captor.getValue()).usingRecursiveComparison().isEqualTo(expectedEntity);
+        assertThat(request)
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().convertTo(Trainee.class).isEqualTo(expectedResponse);
+
+        verify(traineeAuthChecks).checkOwner(traineeId, userId);
+        verify(traineeService).updateTrainee(userId, traineeId, updateRequest);
+    }
+
+    @ParameterizedTest
+    @MethodSource("buildInvalidUpdateTraineeRequests")
+    void update_invalidRequest_badRequestError(String rawInvalidRequest) {
+        var userId = 1L;
+        var traineeId = 10L;
+
+        var request = mockMvc.method(HttpMethod.PUT)
+                .uri("/trainees/" + traineeId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(rawInvalidRequest)
+                .with(ControllerITUtil.authenticatedTrainee(userId));
+
+        assertThat(request).hasStatus(HttpStatus.BAD_REQUEST);
+
+        verifyNoInteractions(traineeAuthChecks);
+        verifyNoInteractions(traineeService);
     }
 
     @Test
-    void update_profileOfOtherTrainee_returnsForbiddenAndUpdatesNothing() {
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_MIA_WONG_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_MIA_WONG_USER_ID));
+    void delete_existingTrainee_returnsNoContent() {
+        var userId = 1L;
+        var username = "John_Smith";
+        var traceId = "11111111-2222-3333-4444-555555555555";
 
-        var request = new UpdateTrainee("Johnny", "Stone", NEW_BIRTH_DATE, NEW_ADDRESS);
-        var response = apiClient.sendAs(user, HttpMethod.PUT, "/trainees/2", request);
+        var request = mockMvc.method(HttpMethod.DELETE)
+                .uri("/trainees?username=" + username)
+                .header(TraceIdFilter.TRACE_ID_HEADER, traceId)
+                .with(ControllerITUtil.authenticatedTrainee(userId));
 
-        var expected = TestProblems.notProfileOwner("/trainees/2");
-        assertThat(response)
-                .hasStatus(HttpStatus.FORBIDDEN)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_MIA_WONG_ID);
-        verify(traineeRepository, never()).save(any());
+        assertThat(request).hasStatus(HttpStatus.NO_CONTENT);
+
+        verify(traineeAuthChecks).checkOwnerByUsername(username, userId);
+        verify(traineeService).deleteProfile(anyString(), eq(traceId), eq(userId), eq(username));
     }
 
     @Test
-    void update_unknownId_returnsNotFound() {
-        when(traineeRepository.findUserIdByTraineeId(UNKNOWN_ID)).thenReturn(Optional.empty());
+    void delete_userIdAndUsernameDontBelongToSameUser_forbiddenError() {
+        var userId = 1L;
+        var username = "John_Smith";
 
-        var request = new UpdateTrainee("Johnny", "Stone", NEW_BIRTH_DATE, NEW_ADDRESS);
-        var response = apiClient.sendAs(user, HttpMethod.PUT, "/trainees/999", request);
+        doThrow(new NotProfileOwnerException("Only the owner can change or delete this profile."))
+                .when(traineeAuthChecks).checkOwnerByUsername(username, userId);
 
-        var expected = TestProblems.profileNotFound("Trainee not found.", "/trainees/999");
-        assertThat(response)
-                .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        verify(traineeRepository).findUserIdByTraineeId(UNKNOWN_ID);
-        verify(traineeRepository, never()).save(any());
+
+        var request = mockMvc.method(HttpMethod.DELETE)
+                .uri("/trainees?username=" + username)
+                .with(ControllerITUtil.authenticatedTrainee(userId));
+
+        assertThat(request).hasStatus(HttpStatus.FORBIDDEN);
+
+        verify(traineeAuthChecks).checkOwnerByUsername(username, userId);
+        verifyNoInteractions(traineeService);
     }
 
     @Test
-    void delete_ownProfile_deletesTrainee() {
-        when(traineeRepository.findByUsername(TRAINEE_JOHN_SMITH_USERNAME)).thenReturn(Optional.of(trainee));
+    void changePassword_existingTrainee_returnsOk() {
+        var userId = 1L;
+        var traineeId = 10L;
+        var oldPassword = "Secret123!";
+        var newPassword = "Secret555!";
 
-        var response = apiClient.sendAs(user, HttpMethod.DELETE, "/trainees?username=" + TRAINEE_JOHN_SMITH_USERNAME);
+        var changePassword = new ChangePassword(oldPassword, newPassword);
 
-        assertThat(response).hasStatus(HttpStatus.NO_CONTENT).body().isEmpty();
-        verify(traineeRepository, times(2)).findByUsername(TRAINEE_JOHN_SMITH_USERNAME);
-        verify(userRepository).findLockedById(TRAINEE_JOHN_SMITH_USER_ID);
-        verify(traineeRepository).delete(trainee);
-        verify(authenticationStateRepository).deleteByUserId(TRAINEE_JOHN_SMITH_USER_ID);
+        var request = mockMvc.method(HttpMethod.PATCH)
+                .uri("/trainees/" + traineeId + "/password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(changePassword))
+                .with(ControllerITUtil.authenticatedTrainee(userId));
+
+        assertThat(request).hasStatus(HttpStatus.OK);
+
+        verify(traineeAuthChecks).checkOwner(traineeId, userId);
+        verify(traineeService).changePassword(userId, traineeId, changePassword);
     }
 
     @Test
-    void delete_profileOfOtherTrainee_returnsForbiddenAndDeletesNothing() {
-        when(traineeRepository.findByUsername(TRAINEE_MIA_WONG_USERNAME)).thenReturn(Optional.of(traineeMiaWong()));
+    void changePassword_noAuthToken_unauthorizedError() {
+        var traineeId = 10L;
 
-        var response = apiClient.sendAs(user, HttpMethod.DELETE, "/trainees?username=" + TRAINEE_MIA_WONG_USERNAME);
+        var changePassword = new ChangePassword("Secret123!", "Secret1234!");
 
-        var expected = TestProblems.notProfileOwner("/trainees");
-        assertThat(response)
-                .hasStatus(HttpStatus.FORBIDDEN)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        verify(traineeRepository).findByUsername(TRAINEE_MIA_WONG_USERNAME);
-        verify(traineeRepository, never()).delete(any(TraineeEntity.class));
-        verifyNoInteractions(authenticationStateRepository);
+        var request = mockMvc.method(HttpMethod.PATCH)
+                .uri("/trainees/" + traineeId + "/password")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(changePassword));
+
+        assertThat(request).hasStatus(HttpStatus.UNAUTHORIZED);
+
+        verifyNoInteractions(traineeAuthChecks);
+        verifyNoInteractions(traineeService);
     }
 
     @Test
-    void changePassword_correctCurrentPassword_savesNewPasswordAndRevokesTokens() {
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_JOHN_SMITH_USER_ID));
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
-        when(authenticationStateRepository.findLockedByUserId(TRAINEE_JOHN_SMITH_USER_ID))
-                .thenReturn(Optional.of(authenticationState(TRAINEE_JOHN_SMITH_USER_ID)));
+    void updateAssignedTrainers_existingTraineeAndTrainer_returnsUpdatedTraineeWithAssignedTrainers() {
+        var userId = 1L;
+        var traineeId = 10L;
 
-        var request = new ChangePassword(TestEntities.PASSWORD, NEW_PASSWORD);
-        var response = apiClient.sendAs(user, HttpMethod.PATCH, "/trainees/1/password", request);
+        var trainerId1 = 20L;
+        var trainerId2 = 21L;
 
-        assertThat(response).hasStatus(HttpStatus.OK).body().isEmpty();
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID);
-        verify(userRepository).findLockedById(TRAINEE_JOHN_SMITH_USER_ID);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
-        verify(authenticationStateRepository).findLockedByUserId(TRAINEE_JOHN_SMITH_USER_ID);
+        var updateRequest = new UpdateAssignedTrainers(Set.of(trainerId1, trainerId2));
+        var expectedResponse = ControllerITUtil.buildTrainee(
+                traineeId,
+                ControllerITUtil.buildTrainer(trainerId1),
+                ControllerITUtil.buildTrainer(trainerId2)
+        );
 
-        var expectedUser = traineeJohnSmithWithTrainerAnnaLee().getUser();
+        when(traineeService.updateAssignedTrainers(userId, traineeId, updateRequest))
+                .thenReturn(expectedResponse);
 
-        var captor = ArgumentCaptor.forClass(UserEntity.class);
-        verify(userRepository).save(captor.capture());
+        var request = mockMvc.method(HttpMethod.PATCH)
+                .uri("/trainees/" + traineeId + "/trainers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(updateRequest))
+                .with(ControllerITUtil.authenticatedTrainee(userId));
 
-        var saved = captor.getValue();
-        assertThat(passwordEncoder.matches(NEW_PASSWORD, saved.getPassword())).isTrue();
-        expectedUser.setPassword(saved.getPassword());
-        assertThat(saved).usingRecursiveComparison().isEqualTo(expectedUser);
+        assertThat(request)
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().convertTo(Trainee.class).isEqualTo(expectedResponse);
 
-        var stateCaptor = ArgumentCaptor.forClass(AuthenticationStateEntity.class);
-        verify(authenticationStateRepository).save(stateCaptor.capture());
-        var expectedState = TestEntities.authenticationState(TRAINEE_JOHN_SMITH_USER_ID, TOKEN_VERSION + 1);
-        assertThat(stateCaptor.getValue()).usingRecursiveComparison().isEqualTo(expectedState);
+        verify(traineeAuthChecks).checkOwner(traineeId, userId);
+        verify(traineeService).updateAssignedTrainers(userId, traineeId, updateRequest);
     }
 
     @Test
-    void changePassword_wrongCurrentPassword_returnsBadRequestAndKeepsPassword() {
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_JOHN_SMITH_USER_ID));
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
+    void updateAssignedTrainers_trainerDoesNotExist_notFoundError() {
+        var userId = 1L;
+        var traineeId = 10L;
 
-        var request = new ChangePassword(WRONG_PASSWORD, NEW_PASSWORD);
-        var response = apiClient.sendAs(user, HttpMethod.PATCH, "/trainees/1/password", request);
+        var trainerId1 = 20L;
+        var updateRequest = new UpdateAssignedTrainers(Set.of(trainerId1));
 
-        var expected = TestProblems.incorrectCurrentPassword("/trainees/1/password");
-        assertThat(response)
-                .hasStatus(HttpStatus.BAD_REQUEST)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
 
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
-        verify(userRepository, never()).save(any());
-        verifyNoInteractions(authenticationStateRepository);
+        when(traineeService.updateAssignedTrainers(userId, traineeId, updateRequest))
+                .thenThrow(new ProfileNotFoundException("Trainer not found."));
+
+        var request = mockMvc.method(HttpMethod.PATCH)
+                .uri("/trainees/" + traineeId + "/trainers")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(updateRequest))
+                .with(ControllerITUtil.authenticatedTrainee(userId));
+
+        assertThat(request).hasStatus(HttpStatus.NOT_FOUND);
+        verify(traineeService).updateAssignedTrainers(userId, traineeId, updateRequest);
     }
 
     @Test
-    void changePassword_otherTrainee_returnsForbiddenAndKeepsPassword() {
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_MIA_WONG_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_MIA_WONG_USER_ID));
+    void switchActive_existingTrainee_returnsUpdatedActiveStatus() {
+        var userId = 1L;
+        var traineeId = 10L;
 
-        var request = new ChangePassword(TestEntities.PASSWORD, NEW_PASSWORD);
-        var response = apiClient.sendAs(user, HttpMethod.PATCH, "/trainees/2/password", request);
+        var request = mockMvc.method(HttpMethod.PATCH)
+                .uri("/trainees/" + traineeId + "/switch-active")
+                .with(ControllerITUtil.authenticatedTrainee(userId));
 
-        var expected = TestProblems.notProfileOwner("/trainees/2/password");
-        assertThat(response)
-                .hasStatus(HttpStatus.FORBIDDEN)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_MIA_WONG_ID);
-        verifyNoInteractions(userRepository, authenticationStateRepository);
+        assertThat(request).hasStatus(HttpStatus.OK);
+
+        verify(traineeAuthChecks).checkOwner(traineeId, userId);
+        verify(traineeService).switchActive(userId, traineeId);
     }
 
     @Test
-    void updateAssignedTrainers_otherTrainer_replacesAssignedTrainer() {
-        var trainerMarkBrown = trainerMarkBrown();
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_JOHN_SMITH_USER_ID));
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
-        when(trainerRepository.findAllByIds(Set.of(TRAINER_MARK_BROWN_ID))).thenReturn(List.of(trainerMarkBrown));
+    void switchActive_userHasTrainerRole_forbiddenError() {
+        var userId = 1L;
+        var traineeId = 10L;
 
-        var request = new UpdateAssignedTrainers(Set.of(TRAINER_MARK_BROWN_ID));
-        var response = apiClient.sendAs(user, HttpMethod.PATCH, "/trainees/1/trainers", request);
+        var request = mockMvc.method(HttpMethod.PATCH)
+                .uri("/trainees/" + traineeId + "/switch-active")
+                .with(ControllerITUtil.authenticatedTrainer(userId));
 
-        var expected = new Trainee(
-                TRAINEE_JOHN_SMITH_ID,
-                TRAINEE_JOHN_SMITH_USERNAME,
-                "John",
-                "Smith",
-                TestEntities.BIRTH_DATE,
-                TestEntities.ADDRESS,
-                List.of(TRAINER_MARK_BROWN));
-        assertThat(response).hasStatus(HttpStatus.OK).bodyJson().convertTo(Trainee.class).isEqualTo(expected);
-        assertThat(trainee.getTrainers()).containsExactly(trainerMarkBrown);
+        assertThat(request).hasStatus(HttpStatus.FORBIDDEN);
 
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID);
-        verify(userRepository).findLockedById(TRAINEE_JOHN_SMITH_USER_ID);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
-        verify(trainerRepository).findAllByIds(Set.of(TRAINER_MARK_BROWN_ID));
+        verifyNoInteractions(traineeAuthChecks);
+        verifyNoInteractions(traineeService);
     }
 
     @Test
-    void updateAssignedTrainers_unknownTrainer_returnsNotFoundAndUpdatesNothing() {
-        var trainerIds = Set.of(TRAINER_MARK_BROWN_ID, UNKNOWN_ID);
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_JOHN_SMITH_USER_ID));
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
-        when(trainerRepository.findAllByIds(trainerIds)).thenReturn(List.of(trainerMarkBrown()));
+    void getTrainings_validFilter_returnsTrainings() {
+        var userId = 1L;
+        var username = "John_Smith";
 
-        var request = new UpdateAssignedTrainers(trainerIds);
-        var response = apiClient.sendAs(user, HttpMethod.PATCH, "/trainees/1/trainers", request);
+        var filter = new TraineeTrainingsFilter(
+                username,
+                null,
+                null,
+                null,
+                null
+        );
 
-        var expected = TestProblems.profileNotFound("Trainer not found.", "/trainees/1/trainers");
-        assertThat(response)
-                .hasStatus(HttpStatus.NOT_FOUND)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        assertThat(trainee.getTrainers()).containsExactly(trainerAnnaLee());
+        var expectedTrainee = ControllerITUtil.buildTrainee(10L, username);
+        var expectedResponse = ControllerITUtil.buildTrainings(
+                ControllerITUtil.buildTraining(
+                        100L,
+                        expectedTrainee,
+                        ControllerITUtil.buildTrainer(20L)
+                ),
+                ControllerITUtil.buildTraining(
+                        101L,
+                        expectedTrainee,
+                        ControllerITUtil.buildTrainer(21L)
+                )
+        );
 
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
-        verify(trainerRepository).findAllByIds(trainerIds);
+        when(trainingService.getTraineeTrainings(filter))
+                .thenReturn(expectedResponse);
+
+        var request = mockMvc.method(HttpMethod.POST)
+                .uri("/trainees/trainings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(jsonMapper.writeValueAsString(filter))
+                .with(ControllerITUtil.authenticatedTrainee(userId));
+
+        assertThat(request)
+                .hasStatus(HttpStatus.OK)
+                .bodyJson().convertTo(Trainings.class).isEqualTo(expectedResponse);
+
+        verify(trainingService).getTraineeTrainings(filter);
     }
 
-    @Test
-    void updateAssignedTrainers_otherTrainee_returnsForbiddenAndUpdatesNothing() {
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_MIA_WONG_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_MIA_WONG_USER_ID));
+    @ParameterizedTest
+    @MethodSource("buildInvalidTraineeTrainingFilters")
+    void getTrainings_invalidFilter_badRequestError(String rawInvalidFilter) {
+        var userId = 1L;
 
-        var request = new UpdateAssignedTrainers(Set.of(TRAINER_MARK_BROWN_ID));
-        var response = apiClient.sendAs(user, HttpMethod.PATCH, "/trainees/2/trainers", request);
+        var request = mockMvc.method(HttpMethod.POST)
+                .uri("/trainees/trainings")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(rawInvalidFilter)
+                .with(ControllerITUtil.authenticatedTrainee(userId));
 
-        var expected = TestProblems.notProfileOwner("/trainees/2/trainers");
-        assertThat(response)
-                .hasStatus(HttpStatus.FORBIDDEN)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_MIA_WONG_ID);
-        verify(traineeRepository, never()).findById(any());
-        verifyNoInteractions(trainerRepository);
+        assertThat(request).hasStatus(HttpStatus.BAD_REQUEST);
+        verifyNoInteractions(trainingService);
     }
 
-    @Test
-    void switchActive_activeTrainee_deactivatesAndRevokesTokens() {
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_JOHN_SMITH_USER_ID));
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
-        when(authenticationStateRepository.findLockedByUserId(TRAINEE_JOHN_SMITH_USER_ID))
-                .thenReturn(Optional.of(authenticationState(TRAINEE_JOHN_SMITH_USER_ID)));
-
-        var response = apiClient.sendAs(user, HttpMethod.PATCH, "/trainees/1/switch-active");
-
-        assertThat(response).hasStatus(HttpStatus.OK).body().isEmpty();
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID);
-        verify(userRepository).findLockedById(TRAINEE_JOHN_SMITH_USER_ID);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
-        verify(authenticationStateRepository).findLockedByUserId(TRAINEE_JOHN_SMITH_USER_ID);
-
-        var expectedUser = traineeJohnSmithWithTrainerAnnaLee().getUser();
-        expectedUser.setActive(false);
-
-        var captor = ArgumentCaptor.forClass(UserEntity.class);
-        verify(userRepository).save(captor.capture());
-        assertThat(captor.getValue()).usingRecursiveComparison().isEqualTo(expectedUser);
-
-        var stateCaptor = ArgumentCaptor.forClass(AuthenticationStateEntity.class);
-        verify(authenticationStateRepository).save(stateCaptor.capture());
-        var expectedState = TestEntities.authenticationState(TRAINEE_JOHN_SMITH_USER_ID, TOKEN_VERSION + 1);
-        assertThat(stateCaptor.getValue()).usingRecursiveComparison().isEqualTo(expectedState);
+    private static List<String> buildInvalidTraineeTrainingFilters() {
+        return RawRequestBodyUtil.buildInvalidTraineeTrainingFilters();
     }
 
-    @Test
-    void switchActive_otherTrainee_returnsForbiddenAndKeepsActive() {
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_MIA_WONG_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_MIA_WONG_USER_ID));
-
-        var response = apiClient.sendAs(user, HttpMethod.PATCH, "/trainees/2/switch-active");
-
-        var expected = TestProblems.notProfileOwner("/trainees/2/switch-active");
-        assertThat(response)
-                .hasStatus(HttpStatus.FORBIDDEN)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_MIA_WONG_ID);
-        verifyNoInteractions(userRepository, authenticationStateRepository);
-    }
-
-    @Test
-    void getTrainings_allFilters_returnsFoundTrainings() {
-        var day = TRAINING_DATE.toLocalDate();
-        var filter = new TraineeTrainingsFilter(TRAINEE_JOHN_SMITH_USERNAME, day, day, "Anna", TrainingType.CROSSFIT);
-        var training = TestEntities.training(trainee, trainerAnnaLee(), TRAINING_NAME, TRAINING_DATE);
-        training.setId(TRAINING_ID);
-
-        when(trainingRepository.findTraineeTrainings(filter)).thenReturn(List.of(training));
-
-        var response = apiClient.sendAs(user, HttpMethod.POST, "/trainees/trainings", filter);
-
-        var expectedTraining = new Training(
-                TRAINING_ID,
-                TRAINEE_JOHN_SMITH,
-                TRAINER_ANNA_LEE,
-                TRAINING_NAME,
-                TrainingType.CROSSFIT,
-                TRAINING_DATE,
-                TestEntities.DURATION_MINUTES);
-        var expected = new Trainings(List.of(expectedTraining));
-
-        assertThat(response).hasStatus(HttpStatus.OK).bodyJson().convertTo(Trainings.class).isEqualTo(expected);
-        verify(trainingRepository).findTraineeTrainings(filter);
-    }
-
-    @Test
-    void getTrainings_callerIsTrainer_returnsForbidden() {
-        var filter = new TraineeTrainingsFilter(TRAINEE_JOHN_SMITH_USERNAME, null, null, null, null);
-        var response = apiClient.sendAs(trainerAnnaLee().getUser(), HttpMethod.POST, "/trainees/trainings", filter);
-
-        var expected = TestProblems.accessDenied("/trainees/trainings");
-        assertThat(response)
-                .hasStatus(HttpStatus.FORBIDDEN)
-                .bodyJson()
-                .convertTo(ProblemDetail.class)
-                .isEqualTo(expected);
-        verifyNoInteractions(trainingRepository);
+    private static List<String> buildInvalidUpdateTraineeRequests() {
+        return RawRequestBodyUtil.buildInvalidUpdateTraineeRequests();
     }
 }

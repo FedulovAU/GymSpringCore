@@ -1,238 +1,236 @@
 package gym.controller;
 
-import gym.data.TraineeEntity;
-import gym.data.TrainerEntity;
-import gym.data.TrainingEntity;
+import com.github.tomakehurst.wiremock.junit5.WireMockTest;
+import gym.client.dto.TrainingEvent;
+import gym.client.enums.ActionType;
+import gym.configuration.filters.TraceIdFilter;
+import gym.controller.util.ControllerITUtil;
+import gym.dto.request.AddTraining;
 import gym.dto.response.TrainingTypeReference;
 import gym.dto.response.TrainingTypes;
+import gym.enums.Role;
 import gym.enums.TrainingType;
-import gym.integration.ControllerIT;
-import gym.integration.RestAssuredClient;
-import gym.integration.TestEntities;
-import gym.integration.TestProblems;
-import gym.repository.AuthenticationStateRepository;
-import gym.repository.TraineeRepository;
-import gym.repository.TrainerRepository;
-import gym.repository.TrainingRepository;
-import gym.repository.TrainingTypeRepository;
-import gym.repository.UserRepository;
+import gym.integration.*;
+import io.restassured.response.Response;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.ProblemDetail;
+import org.springframework.http.MediaType;
+import org.springframework.security.oauth2.jwt.JwtEncoder;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestConstructor;
+import org.springframework.test.context.jdbc.Sql;
+import tools.jackson.databind.json.JsonMapper;
 
+import java.time.Duration;
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
-import static gym.controller.ControllerITPreconditionsUtil.ADD_TRAINING;
-import static gym.controller.ControllerITPreconditionsUtil.TOKEN_VERSION;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_JOHN_SMITH_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINEE_JOHN_SMITH_USER_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINER_ANNA_LEE_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINER_ANNA_LEE_USER_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINING_DATE;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINING_ID;
-import static gym.controller.ControllerITPreconditionsUtil.TRAINING_NAME;
-import static gym.controller.ControllerITPreconditionsUtil.traineeJohnSmithWithTrainerAnnaLee;
-import static gym.controller.ControllerITPreconditionsUtil.trainerAnnaLee;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.equalToJson;
+import static com.github.tomakehurst.wiremock.client.WireMock.matching;
+import static com.github.tomakehurst.wiremock.client.WireMock.ok;
+import static com.github.tomakehurst.wiremock.client.WireMock.post;
+import static com.github.tomakehurst.wiremock.client.WireMock.postRequestedFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.serverError;
+import static com.github.tomakehurst.wiremock.client.WireMock.stubFor;
+import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
+import static com.github.tomakehurst.wiremock.client.WireMock.verify;
+import static gym.controller.util.ControllerITUtil.buildTrainingRequest;
+import static io.restassured.RestAssured.given;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.awaitility.Awaitility.await;
 
-@ControllerIT
-class TrainingControllerIT {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@ActiveProfiles("test")
+@TestConstructor(autowireMode = TestConstructor.AutowireMode.ALL)
+@Import(PostgresTestConfiguration.class)
+@Sql({"/clean.sql", "/prepare_training_data.sql"})
+@WireMockTest(httpPort = 8081)
 
-    private final RestAssuredClient client;
-    private final TraineeRepository traineeRepository;
-    private final TrainerRepository trainerRepository;
-    private final TrainingRepository trainingRepository;
-    private final TrainingTypeRepository trainingTypeRepository;
-    private final UserRepository userRepository;
-    private final AuthenticationStateRepository authenticationStateRepository;
+public class TrainingControllerIT {
+    private static final String TRAINING_SUMMARIES_URL = "/training-summaries";
+    private static final Duration ANALYTICS_REPORT_TIMEOUT = Duration.ofSeconds(3);
 
-    private TraineeEntity trainee;
-    private TrainerEntity trainer;
+    private final JwtEncoder jwtEncoder;
+    private final JsonMapper jsonMapper;
 
-    TrainingControllerIT(
-            RestAssuredClient client,
-            TraineeRepository traineeRepository,
-            TrainerRepository trainerRepository,
-            TrainingRepository trainingRepository,
-            TrainingTypeRepository trainingTypeRepository,
-            UserRepository userRepository,
-            AuthenticationStateRepository authenticationStateRepository) {
-        this.client = client;
-        this.traineeRepository = traineeRepository;
-        this.trainerRepository = trainerRepository;
-        this.trainingRepository = trainingRepository;
-        this.trainingTypeRepository = trainingTypeRepository;
-        this.userRepository = userRepository;
-        this.authenticationStateRepository = authenticationStateRepository;
+    @LocalServerPort
+    int port;
+
+    TrainingControllerIT(JwtEncoder jwtEncoder,
+                         JsonMapper jsonMapper) {
+        this.jwtEncoder = jwtEncoder;
+        this.jsonMapper = jsonMapper;
     }
 
     @BeforeEach
-    void setUp() {
-        trainer = trainerAnnaLee();
-        trainee = traineeJohnSmithWithTrainerAnnaLee();
+    void stubAnalytics() {
+        stubFor(post(urlEqualTo(TRAINING_SUMMARIES_URL))
+                .willReturn(ok()));
     }
 
     @Test
-    void add_assignedTrainer_savesTraining() {
-        when(authenticationStateRepository.existsByUserIdAndTokenVersion(TRAINER_ANNA_LEE_USER_ID, TOKEN_VERSION))
-                .thenReturn(true);
-        when(trainerRepository.findUserIdByTrainerId(TRAINER_ANNA_LEE_ID))
-                .thenReturn(Optional.of(() -> TRAINER_ANNA_LEE_USER_ID));
-        when(traineeRepository.findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID))
-                .thenReturn(Optional.of(() -> TRAINEE_JOHN_SMITH_USER_ID));
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
-        when(trainerRepository.findById(TRAINER_ANNA_LEE_ID)).thenReturn(Optional.of(trainer));
-        when(trainingRepository.findAllByTrainer(trainer)).thenReturn(List.of());
-        when(trainingRepository.findAllByTrainee(trainee)).thenReturn(List.of());
-        when(trainingRepository.save(any())).thenAnswer(invocation -> {
-            TrainingEntity saved = invocation.getArgument(0);
-            saved.setId(TRAINING_ID);
-            return saved;
-        });
+    void add_validAddTrainingRequest_returnsOk() {
+        long MiaWongUserId = 2L;
+        long MiaWongTrainerId = 20L;
+        long JohnSmithTraineeId = 10L;
 
-        var actual = client.as(trainer.getUser(), TOKEN_VERSION)
-                .body(ADD_TRAINING)
-                .when().post("/trainings")
-                .then().statusCode(HttpStatus.OK.value())
-                .extract().asString();
+        var addTrainingRequest = buildTrainingRequest(JohnSmithTraineeId, MiaWongTrainerId);
 
-        assertThat(actual).isEmpty();
+        var token = jwtEncoder
+                .encode(ControllerITUtil.accessTokenParams(MiaWongUserId, 1, Role.TRAINER))
+                .getTokenValue();
 
-        verify(authenticationStateRepository).existsByUserIdAndTokenVersion(TRAINER_ANNA_LEE_USER_ID, TOKEN_VERSION);
-        verify(trainerRepository).findUserIdByTrainerId(TRAINER_ANNA_LEE_ID);
-        verify(userRepository).findLockedById(TRAINER_ANNA_LEE_USER_ID);
-        verify(traineeRepository).findUserIdByTraineeId(TRAINEE_JOHN_SMITH_ID);
-        verify(userRepository).findLockedById(TRAINEE_JOHN_SMITH_USER_ID);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
-        verify(trainerRepository).findById(TRAINER_ANNA_LEE_ID);
-        verify(trainingRepository).findAllByTrainer(trainer);
-        verify(trainingRepository).findAllByTrainee(trainee);
-
-        var expectedEntity = TestEntities.training(trainee, trainer, TRAINING_NAME, TRAINING_DATE);
-        expectedEntity.setId(TRAINING_ID);
-
-        var captor = ArgumentCaptor.forClass(TrainingEntity.class);
-        verify(trainingRepository).save(captor.capture());
-        assertThat(captor.getValue()).usingRecursiveComparison().isEqualTo(expectedEntity);
+        postTraining(addTrainingRequest, token)
+            .then()
+            .statusCode(HttpStatus.OK.value());
     }
 
     @Test
-    void add_overlappingTraining_returnsConflictAndSavesNothing() {
-        var existingDate = TRAINING_DATE.minusMinutes(30);
-        var existing = TestEntities.training(trainee, trainer, "Existing WOD", existingDate);
+    @Sql({"/clean.sql", "/prepare_training_data.sql"})
+    void add_trainingOverlapsWithOtherTraining_conflictError() {
+        long MiaWongUserId = 2L;
+        long MiaWongTrainerId = 20L;
+        long JohnSmithTraineeId = 10L;
 
-        when(authenticationStateRepository.existsByUserIdAndTokenVersion(TRAINER_ANNA_LEE_USER_ID, TOKEN_VERSION))
-                .thenReturn(true);
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
-        when(trainerRepository.findById(TRAINER_ANNA_LEE_ID)).thenReturn(Optional.of(trainer));
-        when(trainingRepository.findAllByTrainer(trainer)).thenReturn(List.of(existing));
+        var addTrainingRequest = new AddTraining(
+            JohnSmithTraineeId,
+            MiaWongTrainerId,
+            "Future Yoga",
+            LocalDateTime.of(2099, 12, 1,9, 0),
+            60
+        );
 
-        var actual = client.as(trainer.getUser(), TOKEN_VERSION)
-                .body(ADD_TRAINING)
-                .when().post("/trainings")
-                .then().statusCode(HttpStatus.CONFLICT.value())
-                .extract().as(ProblemDetail.class);
+        var token = jwtEncoder
+            .encode(ControllerITUtil.accessTokenParams(MiaWongUserId, 1, Role.TRAINER))
+            .getTokenValue();
 
-        var detail = "Trainer already has a training at that time: 'Existing WOD' (%s - %s)."
-                .formatted(existingDate, existingDate.plusMinutes(TestEntities.DURATION_MINUTES));
-
-        var expected = TestProblems.trainingCannotBeScheduled(detail, "/trainings");
-        assertThat(actual).isEqualTo(expected);
-
-        verify(authenticationStateRepository).existsByUserIdAndTokenVersion(TRAINER_ANNA_LEE_USER_ID, TOKEN_VERSION);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
-        verify(trainerRepository).findById(TRAINER_ANNA_LEE_ID);
-        verify(trainingRepository).findAllByTrainer(trainer);
-        verify(trainingRepository, never()).save(any());
+        postTraining(addTrainingRequest, token)
+            .then()
+            .statusCode(HttpStatus.CONFLICT.value());
     }
 
     @Test
-    void add_notAssignedTrainer_returnsConflictAndSavesNothing() {
-        trainee.getTrainers().clear();
-        when(authenticationStateRepository.existsByUserIdAndTokenVersion(TRAINER_ANNA_LEE_USER_ID, TOKEN_VERSION))
-                .thenReturn(true);
-        when(traineeRepository.findById(TRAINEE_JOHN_SMITH_ID)).thenReturn(Optional.of(trainee));
-        when(trainerRepository.findById(TRAINER_ANNA_LEE_ID)).thenReturn(Optional.of(trainer));
+    void getTrainingTypes_validToken_returnsTrainingTypes() {
+        long JohnSmithUserId = 1L;
 
-        var actual = client.as(trainer.getUser(), TOKEN_VERSION)
-                .body(ADD_TRAINING)
-                .when().post("/trainings")
-                .then().statusCode(HttpStatus.CONFLICT.value())
-                .extract().as(ProblemDetail.class);
+        var expectedResponse = List.of(
+            new TrainingTypeReference(1L, TrainingType.BODY_BUILDING),
+            new TrainingTypeReference(2L, TrainingType.CROSSFIT),
+            new TrainingTypeReference(3L, TrainingType.FITNESS)
+        );
 
-        var detail = "Trainer is not assigned to the trainee.";
-        var expected = TestProblems.trainingCannotBeScheduled(detail, "/trainings");
 
-        assertThat(actual).isEqualTo(expected);
+        var token = jwtEncoder
+                .encode(ControllerITUtil.accessTokenParams(JohnSmithUserId, 1, Role.TRAINEE))
+                .getTokenValue();
 
-        verify(authenticationStateRepository).existsByUserIdAndTokenVersion(TRAINER_ANNA_LEE_USER_ID, TOKEN_VERSION);
-        verify(traineeRepository).findById(TRAINEE_JOHN_SMITH_ID);
-        verify(trainerRepository).findById(TRAINER_ANNA_LEE_ID);
-        verifyNoInteractions(trainingRepository);
+        var actual = given()
+            .port(port)
+            .auth().oauth2(token)
+        .when()
+            .get("/trainings/training-types")
+        .then()
+            .statusCode(HttpStatus.OK.value())
+        .extract()
+            .as(TrainingTypes.class);
+
+        assertThat(actual.trainingTypes())
+                .containsExactlyInAnyOrderElementsOf(expectedResponse);
+
     }
 
     @Test
-    void add_callerIsTrainee_returnsForbiddenAndSavesNothing() {
-        when(authenticationStateRepository.existsByUserIdAndTokenVersion(TRAINEE_JOHN_SMITH_USER_ID, TOKEN_VERSION))
-                .thenReturn(true);
+    void getTrainingTypes_notATraineeTole_forbiddenError() {
+        long JohnSmithUserId = 1L;
 
-        var actual = client.as(trainee.getUser(), TOKEN_VERSION)
-                .body(ADD_TRAINING)
-                .when().post("/trainings")
-                .then().statusCode(HttpStatus.FORBIDDEN.value())
-                .extract().as(ProblemDetail.class);
+        var token = jwtEncoder
+                .encode(ControllerITUtil.accessTokenParams(JohnSmithUserId, 1, Role.TRAINER))
+                .getTokenValue();
 
-        var expected = TestProblems.accessDenied("/trainings");
-        assertThat(actual).isEqualTo(expected);
-
-        verify(authenticationStateRepository).existsByUserIdAndTokenVersion(TRAINEE_JOHN_SMITH_USER_ID, TOKEN_VERSION);
-        verifyNoInteractions(trainingRepository);
+        given()
+            .port(port)
+            .auth().oauth2(token)
+        .when()
+            .get("/trainings/training-types")
+        .then()
+            .statusCode(HttpStatus.FORBIDDEN.value());
     }
 
     @Test
-    void getTrainingTypes_callerIsTrainee_returnsEveryType() {
-        var types = List.of(TestEntities.bodyBuilding(), TestEntities.crossfit(), TestEntities.fitness());
-        when(authenticationStateRepository.existsByUserIdAndTokenVersion(TRAINEE_JOHN_SMITH_USER_ID, TOKEN_VERSION))
-                .thenReturn(true);
-        when(trainingTypeRepository.findAll()).thenReturn(types);
+    @Sql({"/clean.sql", "/prepare_training_data.sql"})
+    void add_validAddTrainingRequest_reportsTrainingToAnalytics() {
+        long MiaWongUserId = 2L;
+        long MiaWongTrainerId = 20L;
+        long JohnSmithTraineeId = 10L;
 
-        var actual = client.as(trainee.getUser(), TOKEN_VERSION)
-                .when().get("/trainings/training-types")
-                .then().statusCode(HttpStatus.OK.value())
-                .extract().as(TrainingTypes.class);
+        var addTrainingRequest = buildTrainingRequest(JohnSmithTraineeId, MiaWongTrainerId);
 
-        var expected = new TrainingTypes(List.of(
-                new TrainingTypeReference(1, TrainingType.BODY_BUILDING),
-                new TrainingTypeReference(2, TrainingType.CROSSFIT),
-                new TrainingTypeReference(3, TrainingType.FITNESS)));
-        assertThat(actual).isEqualTo(expected);
+        var token = jwtEncoder
+                .encode(ControllerITUtil.accessTokenParams(MiaWongUserId, 1, Role.TRAINER))
+                .getTokenValue();
 
-        verify(authenticationStateRepository).existsByUserIdAndTokenVersion(TRAINEE_JOHN_SMITH_USER_ID, TOKEN_VERSION);
-        verify(trainingTypeRepository).findAll();
+        var expectedEvent = new TrainingEvent(
+                "Mia_Wong",
+                "Mia",
+                "Wong",
+                true,
+                addTrainingRequest.trainingDate(),
+                addTrainingRequest.trainingDurationMinutes(),
+                ActionType.ADD
+        );
+
+        postTraining(addTrainingRequest, token)
+            .then()
+            .statusCode(HttpStatus.OK.value());
+
+        await()
+                .atMost(ANALYTICS_REPORT_TIMEOUT)
+                .untilAsserted(() ->
+                        verify(postRequestedFor(urlEqualTo(TRAINING_SUMMARIES_URL))
+                                .withHeader("Authorization", equalTo("Bearer " + token))
+                                .withHeader(TraceIdFilter.TRACE_ID_HEADER, matching(".+"))
+                                .withRequestBody(equalToJson(jsonMapper.writeValueAsString(expectedEvent)))
+                        )
+                );
     }
 
     @Test
-    void getTrainingTypes_callerIsTrainer_returnsForbidden() {
-        when(authenticationStateRepository.existsByUserIdAndTokenVersion(TRAINER_ANNA_LEE_USER_ID, TOKEN_VERSION))
-                .thenReturn(true);
+    @Sql({"/clean.sql", "/prepare_training_data.sql"})
+    void add_analyticsRespondsWithServerError_returnsOk() {
+        long MiaWongUserId = 2L;
+        long MiaWongTrainerId = 20L;
+        long JohnSmithTraineeId = 10L;
 
-        var actual = client.as(trainer.getUser(), TOKEN_VERSION)
-                .when().get("/trainings/training-types")
-                .then().statusCode(HttpStatus.FORBIDDEN.value())
-                .extract().as(ProblemDetail.class);
+        var addTrainingRequest = buildTrainingRequest(JohnSmithTraineeId, MiaWongTrainerId);
 
-        var expected = TestProblems.accessDenied("/trainings/training-types");
-        assertThat(actual).isEqualTo(expected);
+        var token = jwtEncoder
+                .encode(ControllerITUtil.accessTokenParams(MiaWongUserId, 1, Role.TRAINER))
+                .getTokenValue();
 
-        verify(authenticationStateRepository).existsByUserIdAndTokenVersion(TRAINER_ANNA_LEE_USER_ID, TOKEN_VERSION);
-        verifyNoInteractions(trainingTypeRepository);
+        stubFor(post(urlEqualTo(TRAINING_SUMMARIES_URL))
+                .willReturn(serverError()));
+
+        postTraining(addTrainingRequest, token)
+            .then()
+            .statusCode(HttpStatus.OK.value());
+
+        await().atMost(ANALYTICS_REPORT_TIMEOUT).untilAsserted(() ->
+                verify(postRequestedFor(urlEqualTo(TRAINING_SUMMARIES_URL))));
     }
+
+    private Response postTraining(AddTraining body, String token) {
+        return given()
+                .port(port)
+                    .auth().oauth2(token)
+                    .contentType(MediaType.APPLICATION_JSON_VALUE)
+                    .body(jsonMapper.writeValueAsString(body))
+                .when()
+                    .post("/trainings");
+    }
+
 }

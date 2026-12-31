@@ -1,30 +1,31 @@
 package gym.dto.response;
 
-import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.description.SchemaExamples;
+import gym.configuration.openapi.description.SharedDescriptions;
 import gym.enums.TrainingType;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 import java.time.LocalDateTime;
 
 public record Training(
-        @Schema(description = ApiDescriptions.TRAINING_ID, example = "3")
+        @Schema(description = "Training id.", example = "3")
         long id,
 
-        @Schema(description = ApiDescriptions.TRAINEE, example = ApiDescriptions.TRAINEE_EXAMPLE)
+        @Schema(description = "Trainee who attends the training.", example = SchemaExamples.TRAINEE)
         Trainee trainee,
 
-        @Schema(description = ApiDescriptions.TRAINER, example = ApiDescriptions.TRAINER_EXAMPLE)
+        @Schema(description = "Trainer who leads the training.", example = SchemaExamples.TRAINER)
         Trainer trainer,
 
-        @Schema(description = ApiDescriptions.RETURNED_TRAINING_NAME, example = "Morning WOD")
+        @Schema(description = "Training name.", example = "Morning WOD")
         String trainingName,
 
-        @Schema(description = ApiDescriptions.TRAINING_TYPE, example = "CROSSFIT")
+        @Schema(description = SharedDescriptions.TRAINING_TYPE, example = "CROSSFIT")
         TrainingType trainingType,
 
-        @Schema(description = ApiDescriptions.TRAINING_DATE_TIME, example = "2026-12-01T09:00:00")
+        @Schema(description = SharedDescriptions.TRAINING_DATE_TIME, example = "2026-12-01T09:00:00")
         LocalDateTime trainingDate,
 
-        @Schema(description = ApiDescriptions.TRAINING_DURATION, example = "60")
+        @Schema(description = SharedDescriptions.TRAINING_DURATION, example = "60")
         int trainingDurationMinutes) {
 }

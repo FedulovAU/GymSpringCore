@@ -1,6 +1,7 @@
 package gym.controller;
 
-import gym.configuration.openapi.ApiDescriptions;
+import gym.configuration.openapi.description.ErrorDescriptions;
+import gym.configuration.openapi.description.OperationDescriptions;
 import gym.dto.request.ChangePassword;
 import gym.dto.request.CreateTrainer;
 import gym.dto.request.TrainerTrainingsFilter;
@@ -53,14 +54,14 @@ public class TrainerController {
     }
 
     @Operation(summary = "Register a trainer",
-            description = ApiDescriptions.OPERATION_CREATE_TRAINER)
+            description = OperationDescriptions.CREATE_TRAINER)
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            description = ErrorDescriptions.BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "409",
-            description = ApiDescriptions.RESPONSE_REGISTRATION_CONFLICT,
+            description = ErrorDescriptions.REGISTRATION_CONFLICT,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
@@ -73,24 +74,24 @@ public class TrainerController {
 
 
     @Operation(summary = "Get a trainer profile",
-            description = ApiDescriptions.OPERATION_GET_TRAINER)
+            description = "Returns the trainer with the trainees assigned to it. Any trainer token works.")
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            description = ErrorDescriptions.BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
-            description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
+            description = ErrorDescriptions.FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
-            description = ApiDescriptions.RESPONSE_TRAINER_NOT_FOUND,
+            description = ErrorDescriptions.TRAINER_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
@@ -103,24 +104,24 @@ public class TrainerController {
     }
 
     @Operation(summary = "Update a trainer profile",
-            description = ApiDescriptions.OPERATION_UPDATE_TRAINER)
+            description = OperationDescriptions.UPDATE_TRAINER)
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            description = ErrorDescriptions.BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
-            description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
+            description = ErrorDescriptions.FORBIDDEN_OWNER,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
-            description = ApiDescriptions.RESPONSE_TRAINER_NOT_FOUND,
+            description = ErrorDescriptions.TRAINER_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
@@ -136,24 +137,24 @@ public class TrainerController {
     }
 
     @Operation(summary = "Change a trainer password",
-            description = ApiDescriptions.OPERATION_CHANGE_TRAINER_PASSWORD)
+            description = OperationDescriptions.CHANGE_TRAINER_PASSWORD)
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST_OR_PASSWORD,
+            description = ErrorDescriptions.BAD_REQUEST_OR_PASSWORD,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
-            description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
+            description = ErrorDescriptions.FORBIDDEN_OWNER,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
-            description = ApiDescriptions.RESPONSE_TRAINER_NOT_FOUND,
+            description = ErrorDescriptions.TRAINER_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
@@ -169,24 +170,24 @@ public class TrainerController {
     }
 
     @Operation(summary = "Activate or deactivate a trainer",
-            description = ApiDescriptions.OPERATION_SWITCH_TRAINER_ACTIVE)
+            description = OperationDescriptions.SWITCH_TRAINER_ACTIVE)
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            description = ErrorDescriptions.BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
-            description = ApiDescriptions.RESPONSE_FORBIDDEN_OWNER,
+            description = ErrorDescriptions.FORBIDDEN_OWNER,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
-            description = ApiDescriptions.RESPONSE_TRAINER_NOT_FOUND,
+            description = ErrorDescriptions.TRAINER_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
@@ -199,24 +200,24 @@ public class TrainerController {
     }
 
     @Operation(summary = "Find trainers not assigned to a trainee",
-            description = ApiDescriptions.OPERATION_GET_NOT_ASSIGNED_TRAINERS)
+            description = "Returns the active trainers that are not assigned to the trainee. Any trainer token works.")
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            description = ErrorDescriptions.BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
-            description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
+            description = ErrorDescriptions.FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "404",
-            description = ApiDescriptions.RESPONSE_TRAINEE_NOT_FOUND,
+            description = ErrorDescriptions.TRAINEE_NOT_FOUND,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
@@ -228,19 +229,19 @@ public class TrainerController {
     }
 
     @Operation(summary = "Find trainer trainings",
-            description = ApiDescriptions.OPERATION_GET_TRAINER_TRAININGS)
+            description = "Any trainer token works. Only `trainerUsername` is required; other fields narrow the result.")
     @ApiResponse(responseCode = "400",
-            description = ApiDescriptions.RESPONSE_BAD_REQUEST,
+            description = ErrorDescriptions.BAD_REQUEST,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "401",
-            description = ApiDescriptions.RESPONSE_UNAUTHORIZED,
+            description = ErrorDescriptions.UNAUTHORIZED,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
     @ApiResponse(responseCode = "403",
-            description = ApiDescriptions.RESPONSE_FORBIDDEN_ROLE,
+            description = ErrorDescriptions.FORBIDDEN_ROLE,
             content = @Content(
                 mediaType = MediaType.APPLICATION_PROBLEM_JSON_VALUE,
                 schema = @Schema(implementation = ProblemDetail.class)))
