@@ -9,7 +9,7 @@ import org.testcontainers.utility.MountableFile;
 @TestConfiguration(proxyBeanMethods = false)
 public class PostgresTestConfiguration {
     private static final String IMAGE = "postgres:19";
-    private static final String SCHEMA_SOURCE = "db/01_schema.sql";
+    private static final String SCHEMA_SOURCE = "../db/01_schema.sql";
     private static final String SCHEMA_TARGET = "/docker-entrypoint-initdb.d/01_schema.sql";
 
     @Bean

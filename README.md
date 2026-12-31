@@ -3,6 +3,11 @@
 A gym management application on Spring Boot and Hibernate: trainees, trainers and trainings, stored in
 PostgreSQL. The entity repositories use Spring Data JPA.
 
+## Modules
+
+The gym application lives in the `gym-service/` Maven module. The root `pom.xml` is an aggregator that only
+lists the modules, so Maven commands keep working from the project root.
+
 ## Requirements
 
 - JDK 27
@@ -107,7 +112,7 @@ profile:
 
 ```bash
 docker compose up -d --wait postgres
-java -jar target/gym.jar --spring.profiles.active=local
+java -jar gym-service/target/gym.jar --spring.profiles.active=local
 ```
 
 ### Schema and data
@@ -158,7 +163,7 @@ Hibernate doesn't change the schema. On start it checks that the entities match 
 
 ## Configuration
 
-`src/main/resources/application.yaml`. Spring Boot binds each section to a record annotated
+`gym-service/src/main/resources/application.yaml`. Spring Boot binds each section to a record annotated
 with `@ConfigurationProperties` in `gym.configuration`. `@ConfigurationPropertiesScan` on
 `GymApplication` registers these records as beans. Any property can also be set by an
 environment variable, e.g. `SERVER_PORT` sets `server.port`.
@@ -261,7 +266,7 @@ Each metric appears after its first event. Counters start from zero when the app
 
 Application logs go to the console (`docker logs gym-app`) and to `logs/gym.log`. Hibernate
 SQL statements are logged only with the `local` and `dev` profiles, and only to `logs/gym.log`. Logging is
-configured in `src/main/resources/logback-spring.xml`.
+configured in `gym-service/src/main/resources/logback-spring.xml`.
 
 `compose.yaml` mounts the project's `logs/` folder as the application's `logs/` folder.
 
@@ -273,7 +278,7 @@ Compile, run the tests and package the executable jar:
 mvn package
 ```
 
-The jar is written to `target/gym.jar`. It contains all dependencies and embedded Tomcat.
+The jar is written to `gym-service/target/gym.jar`. It contains all dependencies and embedded Tomcat.
 
 Build without running the tests:
 
@@ -318,8 +323,8 @@ Run one test method:
 mvn test -Dtest=TraineeServiceTest#switchActive_activeUser_deactivates
 ```
 
-Test reports are written to `target/surefire-reports/` (unit tests) and `target/failsafe-reports/`
-(integration tests).
+Test reports are written to `gym-service/target/surefire-reports/` (unit tests) and
+`gym-service/target/failsafe-reports/` (integration tests).
 
 ## Debug
 
