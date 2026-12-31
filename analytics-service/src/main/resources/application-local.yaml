@@ -1,0 +1,16 @@
+security:
+  jwt-secret: local-jwt-secret-not-for-real-use-0123456789
+
+problem-detail:
+  type-base-uri: http://localhost:8081/problems/
+
+management:
+  endpoint:
+    health:
+      show-details: always
+
+springdoc:
+  api-docs:
+    enabled: true
+  swagger-ui:
+    enabled: true

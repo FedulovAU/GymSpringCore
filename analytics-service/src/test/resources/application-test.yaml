@@ -1,0 +1,9 @@
+security:
+  jwt-secret: test-jwt-secret-not-for-real-use-0123456789
+
+problem-detail:
+  type-base-uri: http://localhost:8081/problems/
+
+eureka:
+  client:
+    enabled: false

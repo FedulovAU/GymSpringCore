@@ -1,2 +1,8 @@
 *
-!target/gym.jar
+!pom.xml
+!gym-service/pom.xml
+!gym-service/src
+!discovery-service/pom.xml
+!discovery-service/src
+!analytics-service/pom.xml
+!analytics-service/src
